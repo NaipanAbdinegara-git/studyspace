@@ -7,6 +7,7 @@ export function useTimer(defaultMinutes = 25) {
   const isRunning = ref(false);
   const hasStarted = ref(false); // Menandai sesi sedang berjalan/dijeda (bukan mode atur)
   const isFilling = ref(false);  // Animasi sweep ke 100% saat tombol Mulai pertama ditekan
+  const isFinished = ref(false); // Menandai hitung mundur selesai mencapai nol
 
   let timerInterval = null;
   let fillTimeout = null;
@@ -20,6 +21,7 @@ export function useTimer(defaultMinutes = 25) {
     if (timeLeft.value <= 0) return 0;
 
     if (hasStarted.value) {
+      if (totalSeconds.value <= 0) return 0;
       return timeLeft.value / totalSeconds.value;
     }
 
@@ -63,7 +65,7 @@ export function useTimer(defaultMinutes = 25) {
 
   const statusKey = computed(() => {
     if (isRunning.value) return 'timer.statusRunning';
-    if (timeLeft.value === 0) return 'timer.statusFinished';
+    if (isFinished.value) return 'timer.statusFinished';
     return 'timer.statusReady';
   });
 
@@ -76,7 +78,8 @@ export function useTimer(defaultMinutes = 25) {
   const applyMinutes = (minutes) => {
     hasStarted.value = false;
     isFilling.value = false;
-    const validMinutes = Math.max(1, Math.min(720, Math.round(minutes || 1)));
+    isFinished.value = false;
+    const validMinutes = Math.max(0, Math.min(720, Math.round(Number(minutes) || 0)));
     inputMinutes.value = validMinutes;
     totalSeconds.value = validMinutes * 60;
     timeLeft.value = totalSeconds.value;
@@ -89,6 +92,8 @@ export function useTimer(defaultMinutes = 25) {
 
   const startTimer = () => {
     if (isRunning.value || timeLeft.value <= 0) return;
+
+    isFinished.value = false;
 
     // Jika baru mulai dari awal (bukan resume dari jeda), picu animasi penuh 100%
     if (!hasStarted.value) {
@@ -104,8 +109,13 @@ export function useTimer(defaultMinutes = 25) {
     timerInterval = setInterval(() => {
       if (timeLeft.value > 0) {
         timeLeft.value--;
+        if (timeLeft.value === 0) {
+          pauseTimer();
+          isFinished.value = true;
+        }
       } else {
         pauseTimer();
+        isFinished.value = true;
       }
     }, 1000);
   };
@@ -114,8 +124,11 @@ export function useTimer(defaultMinutes = 25) {
     pauseTimer();
     hasStarted.value = false;
     isFilling.value = false;
+    isFinished.value = false;
     clearTimeout(fillTimeout);
-    timeLeft.value = totalSeconds.value;
+    inputMinutes.value = 0;
+    totalSeconds.value = 0;
+    timeLeft.value = 0;
   };
 
   onUnmounted(() => {

@@ -35,7 +35,7 @@ const svgRef = ref(null);
 
 const { isDragging, startDragging } = useCircularDial(svgRef, {
   isDisabled: toRef(props, 'isRunning'),
-  getCurrentMinutes: () => Math.max(1, Math.round(props.timeLeft / 60)),
+  getCurrentMinutes: () => Math.max(0, Math.round(props.timeLeft / 60)),
   onUpdateMinutes: (minutes) => emit('dial-minutes', minutes),
 });
 
@@ -52,7 +52,7 @@ const onInput = (event) => {
         id="minutes"
         type="number"
         :value="modelValue"
-        min="1"
+        min="0"
         max="720"
         :disabled="isRunning"
         inputmode="numeric"
@@ -112,7 +112,7 @@ const onInput = (event) => {
 
         <!-- Knob Geser (hilang saat timer aktif berjalan) -->
         <circle
-          v-if="!hasStarted && !isRunning && timeLeft > 0"
+          v-if="!hasStarted && !isRunning"
           class="dial-knob"
           :cx="knobPosition.x"
           :cy="knobPosition.y"
