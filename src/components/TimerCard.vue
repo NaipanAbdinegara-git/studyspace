@@ -19,7 +19,6 @@ const props = defineProps({
   isEnding: Boolean,
   statusKey: String,
   theme: Object,
-  isLighting: Boolean,
 });
 
 const emit = defineEmits([
@@ -60,11 +59,7 @@ const selectPreset = (minutes) => {
 </script>
 
 <template>
-  <main
-    class="glass-card"
-    :class="{ 'theme-pulse': isLighting }"
-    :style="{ '--theme-accent': theme.accentMid }"
-  >
+  <main class="glass-card">
     <!-- Pengaturan Durasi Terintegrasi (Kapsul Stepper & Quick Chips) -->
     <div class="duration-control-wrapper">
       <div class="duration-pill">

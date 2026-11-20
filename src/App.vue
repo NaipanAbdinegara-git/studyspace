@@ -31,14 +31,10 @@ watch(prefs.selectedThemeId, () => {
     class="scene-container"
     :style="{ backgroundImage: prefs.currentTheme.value.fallbackGradient }"
   >
-    <!-- Efek Lighting Flare saat Ganti Tema -->
+    <!-- Transisi Cahaya Putih dari Ujung Kanan ke Ujung Kiri saat Ganti Tema -->
     <div
-      class="theme-lighting-flare"
-      :class="{ 'is-active': isLighting }"
-      :style="{
-        '--flare-accent': prefs.currentTheme.value.accentMid,
-        '--flare-light': prefs.currentTheme.value.accentStart,
-      }"
+      class="white-light-sweep"
+      :class="{ 'is-sweeping': isLighting }"
       aria-hidden="true"
     ></div>
 
@@ -104,7 +100,6 @@ watch(prefs.selectedThemeId, () => {
       :is-ending="timer.isEnding.value"
       :status-key="timer.statusKey.value"
       :theme="prefs.currentTheme.value"
-      :is-lighting="isLighting"
       @change-time="timer.setTime"
       @dial-minutes="timer.applyMinutes"
       @start="timer.startTimer"

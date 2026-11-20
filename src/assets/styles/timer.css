@@ -61,43 +61,53 @@ body {
   opacity: 0;
 }
 
-/* --- EFEK PENCARAN / LIGHTING TRANSITION SAAT GANTI TEMA --- */
-.theme-lighting-flare {
+/* --- TRANSISI CAHAYA PUTIH DARI UJUNG KANAN KE KIRI --- */
+.white-light-sweep {
   position: absolute;
-  inset: 0;
+  top: -25vh;
+  bottom: -25vh;
+  left: 0;
+  width: 55vw;
+  max-width: 850px;
+  min-width: 320px;
   pointer-events: none;
-  z-index: 2;
+  z-index: 20; /* Di atas seluruh elemen pemandangan & kartu */
   opacity: 0;
-  background: radial-gradient(
-    circle at 50% 45%,
-    var(--flare-light, rgba(255, 230, 160, 0.8)) 0%,
-    var(--flare-accent, rgba(255, 170, 70, 0.5)) 35%,
-    transparent 75%
+  visibility: hidden;
+  transform: translateX(115vw) skewX(-20deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 15%,
+    rgba(255, 255, 255, 0.35) 38%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0.35) 62%,
+    rgba(255, 255, 255, 0.04) 85%,
+    transparent 100%
   );
+  filter: blur(10px) drop-shadow(0 0 35px rgba(255, 255, 255, 0.9));
   mix-blend-mode: screen;
-  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
-  transform: scale(0.92);
 }
 
-.theme-lighting-flare.is-active {
-  animation: lightingFlash 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.white-light-sweep.is-sweeping {
+  visibility: visible;
+  animation: whiteLightSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes lightingFlash {
+@keyframes whiteLightSweep {
   0% {
     opacity: 0;
-    transform: scale(0.85);
-    filter: brightness(1);
+    transform: translateX(110vw) skewX(-20deg);
   }
-  28% {
-    opacity: 0.52;
-    transform: scale(1.05);
-    filter: brightness(1.3);
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: scale(1.12);
-    filter: brightness(1);
+    transform: translateX(-105vw) skewX(-20deg);
   }
 }
 
@@ -469,27 +479,7 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 1.4rem;
-  transition: transform 0.25s ease, padding 0.25s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-}
-
-.glass-card.theme-pulse {
-  animation: cardLightingGleam 0.85s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes cardLightingGleam {
-  0% {
-    box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.18);
-  }
-  35% {
-    box-shadow:
-      0 0 35px var(--theme-accent, rgba(255, 209, 128, 0.35)),
-      0 28px 60px -12px rgba(0, 0, 0, 0.65),
-      inset 0 0 18px rgba(255, 255, 255, 0.3);
-    border-color: rgba(255, 255, 255, 0.48);
-  }
-  100% {
-    box-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.18);
-  }
+  transition: transform 0.25s ease, padding 0.25s ease;
 }
 
 /* --- KONTROL DURASI MODERN (STEPPER & QUICK PRESETS) --- */
