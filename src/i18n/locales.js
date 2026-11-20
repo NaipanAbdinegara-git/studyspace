@@ -22,7 +22,8 @@ export const messages = {
       autumn: 'Hutan Gugur',
     },
     timer: {
-      durationLabel: 'Durasi (menit)',
+      durationLabel: 'Durasi',
+      minUnit: 'mnt',
       dragHint: 'Geser lingkaran (1 putaran = 60 mnt)',
       extraHours: '+{hours} jam',
       statusRunning: 'Fokus Berjalan',
@@ -56,7 +57,8 @@ export const messages = {
       autumn: 'Autumn Woods',
     },
     timer: {
-      durationLabel: 'Duration (min)',
+      durationLabel: 'Duration',
+      minUnit: 'min',
       dragHint: 'Drag ring (1 turn = 60 min)',
       extraHours: '+{hours} hr',
       statusRunning: 'Focusing',

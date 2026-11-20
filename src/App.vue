@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import './assets/styles/timer.css';
 import { useTimer } from './composables/useTimer';
 import { useThemePrefs } from './composables/useThemePrefs';
@@ -12,6 +12,18 @@ const canvasRef = ref(null);
 const timer = useTimer(25);
 const prefs = useThemePrefs();
 useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
+
+// Efek lighting transisi atmosferik saat ganti tema
+const isLighting = ref(false);
+let lightingTimer = null;
+
+watch(prefs.selectedThemeId, () => {
+  isLighting.value = true;
+  clearTimeout(lightingTimer);
+  lightingTimer = setTimeout(() => {
+    isLighting.value = false;
+  }, 850);
+});
 </script>
 
 <template>
@@ -19,9 +31,21 @@ useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
     class="scene-container"
     :style="{ backgroundImage: prefs.currentTheme.value.fallbackGradient }"
   >
+    <!-- Efek Lighting Flare saat Ganti Tema -->
+    <div
+      class="theme-lighting-flare"
+      :class="{ 'is-active': isLighting }"
+      :style="{
+        '--flare-accent': prefs.currentTheme.value.accentMid,
+        '--flare-light': prefs.currentTheme.value.accentStart,
+      }"
+      aria-hidden="true"
+    ></div>
+
     <!-- Video Loop -->
     <video
       v-if="prefs.activeVideoUrl.value"
+      :key="prefs.activeVideoUrl.value"
       :src="prefs.activeVideoUrl.value"
       class="bg-media"
       autoplay
@@ -30,16 +54,18 @@ useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
       playsinline
     ></video>
 
-    <!-- GIF / Gambar Latar -->
-    <img
-      v-else-if="prefs.activeImageUrl.value"
-      :key="prefs.activeImageUrl.value"
-      :src="prefs.activeImageUrl.value"
-      class="bg-media"
-      alt=""
-      @load="(e) => { e.target.style.display = ''; }"
-      @error="(e) => { console.error('Gagal memuat latar:', prefs.activeImageUrl.value); e.target.style.display = 'none'; }"
-    />
+    <!-- GIF / Gambar Latar dengan Crossfade Halus -->
+    <Transition name="bg-crossfade">
+      <img
+        v-if="prefs.activeImageUrl.value"
+        :key="prefs.activeImageUrl.value"
+        :src="prefs.activeImageUrl.value"
+        class="bg-media"
+        alt=""
+        @load="(e) => { e.target.style.display = ''; }"
+        @error="(e) => { console.error('Gagal memuat latar:', prefs.activeImageUrl.value); e.target.style.display = 'none'; }"
+      />
+    </Transition>
 
     <div
       class="ambient-atmosphere"
@@ -78,6 +104,7 @@ useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
       :is-ending="timer.isEnding.value"
       :status-key="timer.statusKey.value"
       :theme="prefs.currentTheme.value"
+      :is-lighting="isLighting"
       @change-time="timer.setTime"
       @dial-minutes="timer.applyMinutes"
       @start="timer.startTimer"

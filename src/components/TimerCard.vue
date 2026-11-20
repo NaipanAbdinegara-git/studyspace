@@ -19,6 +19,7 @@ const props = defineProps({
   isEnding: Boolean,
   statusKey: String,
   theme: Object,
+  isLighting: Boolean,
 });
 
 const emit = defineEmits([
@@ -42,24 +43,84 @@ const { isDragging, isRewinding, startDragging } = useCircularDial(svgRef, {
 const onInput = (event) => {
   emit('update:modelValue', Number(event.target.value));
 };
+
+const adjustMinutes = (delta) => {
+  if (props.isRunning) return;
+  const current = Number(props.modelValue) || 0;
+  const updated = Math.max(1, Math.min(720, current + delta));
+  emit('update:modelValue', updated);
+  emit('dial-minutes', updated);
+};
+
+const selectPreset = (minutes) => {
+  if (props.isRunning) return;
+  emit('update:modelValue', minutes);
+  emit('dial-minutes', minutes);
+};
 </script>
 
 <template>
-  <main class="glass-card">
-    <div class="input-row">
-      <label for="minutes">{{ t('timer.durationLabel') }}</label>
-      <input
-        id="minutes"
-        type="number"
-        :value="modelValue"
-        min="0"
-        max="720"
-        :disabled="isRunning"
-        inputmode="numeric"
-        pattern="[0-9]*"
-        @input="onInput"
-        @change="emit('change-time')"
-      />
+  <main
+    class="glass-card"
+    :class="{ 'theme-pulse': isLighting }"
+    :style="{ '--theme-accent': theme.accentMid }"
+  >
+    <!-- Pengaturan Durasi Terintegrasi (Kapsul Stepper & Quick Chips) -->
+    <div class="duration-control-wrapper">
+      <div class="duration-pill">
+        <button
+          type="button"
+          class="stepper-btn"
+          :disabled="isRunning || modelValue <= 1"
+          aria-label="Kurangi 5 menit"
+          @click="adjustMinutes(-5)"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+
+        <div class="duration-input-box">
+          <input
+            id="minutes"
+            type="number"
+            :value="modelValue"
+            min="0"
+            max="720"
+            :disabled="isRunning"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            class="duration-field"
+            @input="onInput"
+            @change="emit('change-time')"
+          />
+          <span class="unit-label">{{ t('timer.minUnit') || 'mnt' }}</span>
+        </div>
+
+        <button
+          type="button"
+          class="stepper-btn"
+          :disabled="isRunning || modelValue >= 720"
+          aria-label="Tambah 5 menit"
+          @click="adjustMinutes(5)"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+      </div>
+
+      <!-- Quick Preset Chips: 15, 25 (Pomodoro), 45, 60 -->
+      <div class="preset-chips">
+        <button
+          v-for="mins in [15, 25, 45, 60]"
+          :key="mins"
+          type="button"
+          class="chip-btn"
+          :class="{ active: modelValue === mins && !isRunning }"
+          :disabled="isRunning"
+          :style="modelValue === mins && !isRunning ? { borderColor: theme.accentMid, color: '#ffffff', background: `${theme.accentMid}33` } : undefined"
+          @click="selectPreset(mins)"
+        >
+          {{ mins }}m
+        </button>
+      </div>
     </div>
 
     <div class="circle-wrapper">
