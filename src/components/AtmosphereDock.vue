@@ -37,10 +37,19 @@ const onUrlSubmit = () => {
 
 <template>
   <aside class="top-left-dock">
+    <!-- Backdrop overlay untuk menutup panel saat klik di luar -->
+    <div
+      v-if="isPanelOpen"
+      class="dock-backdrop"
+      aria-hidden="true"
+      @click="isPanelOpen = false"
+    ></div>
+
     <button
       type="button"
       class="dock-toggle"
       :class="{ active: isPanelOpen }"
+      :aria-expanded="isPanelOpen"
       @click="isPanelOpen = !isPanelOpen"
     >
       <span class="dot-indicator" :class="{ raining: isRainEnabled }"></span>

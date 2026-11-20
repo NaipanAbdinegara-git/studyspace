@@ -55,6 +55,8 @@ const onInput = (event) => {
         min="1"
         max="720"
         :disabled="isRunning"
+        inputmode="numeric"
+        pattern="[0-9]*"
         @input="onInput"
         @change="emit('change-time')"
       />

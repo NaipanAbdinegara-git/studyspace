@@ -33,7 +33,10 @@ export function useRainCanvas(canvasRef, isRainEnabled, rainIntensity) {
   };
 
   const syncDropCount = (width, height) => {
-    const target = RAIN_INTENSITY_CONFIG[rainIntensity.value].count;
+    const baseCount = RAIN_INTENSITY_CONFIG[rainIntensity.value].count;
+    // Skala densitas hujan proporsional terhadap luas layar untuk hemat baterai & performa mobile 60 FPS
+    const screenRatio = Math.min(1.2, Math.max(0.45, (width * height) / (1280 * 720)));
+    const target = Math.round(baseCount * screenRatio);
     while (drops.length < target) {
       drops.push(createDrop(width, height, true));
     }

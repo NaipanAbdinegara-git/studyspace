@@ -1,3 +1,10 @@
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -6,12 +13,18 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  background-color: #161b20;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* --- KONTAINER UTAMA --- */
 .scene-container {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  min-height: -webkit-fill-available;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -20,9 +33,11 @@ body {
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left));
 }
 
+/* --- MEDIA LATAR (GIF / VIDEO) --- */
 .bg-media {
   position: absolute;
   inset: 0;
@@ -30,11 +45,12 @@ body {
   height: 100%;
   object-fit: cover;
   object-position: center center;
-  image-rendering: pixelated; /* Menjaga pixel art tetap tajam saat full-screen */
+  image-rendering: pixelated; /* Menjaga pixel art tetap tajam */
   z-index: 0;
   pointer-events: none;
 }
 
+/* --- OVERLAY ATMOSFER & CAHAYA --- */
 .ambient-atmosphere {
   position: absolute;
   inset: 0;
@@ -54,6 +70,7 @@ body {
     radial-gradient(circle at center, transparent 35%, rgba(8, 12, 16, 0.54) 100%);
 }
 
+/* --- KANVAS HUJAN --- */
 .rain-canvas {
   position: absolute;
   inset: 0;
@@ -64,11 +81,11 @@ body {
   z-index: 2;
 }
 
-/* --- POJOK KIRI ATAS: DOCK & PANEL --- */
+/* --- DOCK & PANEL PENGATURAN (POJOK KIRI ATAS) --- */
 .top-left-dock {
   position: absolute;
-  top: 1.25rem;
-  left: 1.25rem;
+  top: max(1.25rem, calc(var(--safe-top) + 0.75rem));
+  left: max(1.25rem, calc(var(--safe-left) + 0.75rem));
   z-index: 10;
   display: flex;
   flex-direction: column;
@@ -76,33 +93,54 @@ body {
   gap: 0.6rem;
 }
 
+/* Backdrop untuk menutup panel saat klik di luar */
+.dock-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fadeInBackdrop 0.2s ease forwards;
+}
+
+@keyframes fadeInBackdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 .dock-toggle {
+  position: relative;
+  z-index: 11;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.95rem;
+  gap: 0.55rem;
+  min-height: 40px;
+  padding: 0.5rem 1rem;
   border-radius: 999px;
-  background: rgba(20, 24, 30, 0.52);
+  background: rgba(20, 24, 30, 0.58);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  color: rgba(245, 248, 250, 0.9);
-  font-size: 0.8rem;
+  color: rgba(245, 248, 250, 0.92);
+  font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
   transition: all 0.2s ease;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .dock-toggle:hover,
 .dock-toggle.active {
-  background: rgba(28, 34, 42, 0.72);
-  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(28, 34, 42, 0.78);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .dot-indicator {
-  width: 7px;
-  height: 7px;
+  width: 7.5px;
+  height: 7.5px;
   border-radius: 50%;
   background-color: #74c69d;
   transition: background-color 0.3s, box-shadow 0.3s;
@@ -114,21 +152,27 @@ body {
 }
 
 .customizer-panel {
-  width: 264px;
+  position: relative;
+  z-index: 12;
+  width: 270px;
   padding: 1rem;
   border-radius: 20px;
   background: linear-gradient(
     145deg,
-    rgba(22, 26, 32, 0.74) 0%,
-    rgba(16, 20, 25, 0.66) 100%
+    rgba(22, 26, 32, 0.82) 0%,
+    rgba(16, 20, 25, 0.76) 100%
   );
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  max-height: calc(100dvh - 6rem - var(--safe-top) - var(--safe-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .panel-section {
@@ -157,13 +201,42 @@ body {
   color: rgba(235, 240, 245, 0.65);
 }
 
+.lang-group {
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: rgba(12, 15, 20, 0.45);
+}
+
+.lang-btn {
+  flex: 1;
+  min-height: 32px;
+  padding: 0.4rem 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(235, 240, 245, 0.65);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lang-btn.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
 .theme-list {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .theme-item {
+  min-height: 36px;
   padding: 0.45rem 0.55rem;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.06);
@@ -174,6 +247,10 @@ body {
   text-align: center;
   cursor: pointer;
   transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .theme-item:hover {
@@ -202,13 +279,19 @@ body {
 .url-row input {
   flex: 1;
   min-width: 0;
-  padding: 0.4rem 0.55rem;
+  padding: 0.45rem 0.6rem;
   border-radius: 9px;
   background: rgba(12, 15, 20, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f1f5f9;
-  font-size: 0.75rem;
+  font-size: 16px; /* 16px mencegah auto-zoom di browser iOS */
   outline: none;
+}
+
+@media (min-width: 641px) {
+  .url-row input {
+    font-size: 0.75rem;
+  }
 }
 
 .url-row input:focus {
@@ -216,15 +299,17 @@ body {
 }
 
 .apply-url-btn {
-  padding: 0.4rem 0.65rem;
+  min-height: 36px;
+  padding: 0.4rem 0.75rem;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.18);
   background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .apply-url-btn:hover {
@@ -237,8 +322,8 @@ body {
 }
 
 .switch-btn {
-  width: 40px;
-  height: 22px;
+  width: 44px;
+  height: 24px;
   padding: 2px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -247,6 +332,7 @@ body {
   display: flex;
   align-items: center;
   transition: background 0.25s ease, border-color 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .switch-btn.on {
@@ -255,15 +341,15 @@ body {
 }
 
 .switch-thumb {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #e2e8f0;
   transition: transform 0.25s ease;
 }
 
 .switch-btn.on .switch-thumb {
-  transform: translateX(18px);
+  transform: translateX(20px);
   background: #ffffff;
 }
 
@@ -277,16 +363,18 @@ body {
 
 .intensity-btn {
   flex: 1;
+  min-height: 32px;
   padding: 0.35rem 0;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: rgba(235, 240, 245, 0.65);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 500;
   text-transform: capitalize;
   cursor: pointer;
   transition: all 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .intensity-btn.active {
@@ -305,21 +393,21 @@ body {
   transform: translateY(-6px) scale(0.98);
 }
 
-/* --- KARTU TIMER UTAMA --- */
+/* --- KARTU TIMER UTAMA (GLASSMORPHISM) --- */
 .glass-card {
   position: relative;
   z-index: 3;
   width: 100%;
   max-width: 350px;
-  padding: 2.1rem 1.75rem;
+  padding: 2rem 1.75rem;
   border-radius: 28px;
   background: linear-gradient(
     145deg,
-    rgba(22, 26, 32, 0.44) 0%,
-    rgba(16, 20, 25, 0.32) 100%
+    rgba(22, 26, 32, 0.48) 0%,
+    rgba(16, 20, 25, 0.36) 100%
   );
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-top-color: rgba(255, 255, 255, 0.32);
   border-left-color: rgba(255, 255, 255, 0.25);
@@ -329,7 +417,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.4rem;
+  transition: transform 0.25s ease, padding 0.25s ease;
 }
 
 .input-row {
@@ -341,17 +430,23 @@ body {
 }
 
 .input-row input {
-  width: 64px;
+  width: 66px;
   padding: 0.4rem 0.5rem;
   text-align: center;
   background: rgba(12, 15, 20, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
   color: #ffffff;
-  font-size: 0.95rem;
+  font-size: 16px; /* 16px mencegah auto-zoom pada layar sentuh iOS */
   font-weight: 600;
   outline: none;
   transition: border-color 0.2s;
+}
+
+@media (min-width: 641px) {
+  .input-row input {
+    font-size: 0.95rem;
+  }
 }
 
 .input-row input:focus {
@@ -363,17 +458,31 @@ body {
   cursor: not-allowed;
 }
 
+/* --- DIAL LINGKARAN & SVG PROGRESS --- */
 .circle-wrapper {
   position: relative;
-  width: 236px;
-  height: 236px;
+  width: 248px;
+  height: 248px;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
+  user-select: none;
 }
 
 .progress-ring {
+  width: 100%;
+  height: 100%;
   transform: rotate(-90deg);
+  touch-action: none; /* Mencegah scrolling browser saat menggeser dial */
+}
+
+.progress-ring.is-interactive {
+  cursor: grab;
+}
+
+.progress-ring.is-dragging {
+  cursor: grabbing;
 }
 
 .ring-track {
@@ -387,21 +496,53 @@ body {
   transition: stroke-dashoffset 0.35s linear;
 }
 
+/* Matikan transisi saat user menyeret manual */
+.ring-progress.no-transition {
+  transition: none;
+}
+
 .ring-ending {
   stroke: #ff6b5b !important;
   filter: drop-shadow(0 0 14px rgba(255, 107, 91, 0.5));
 }
 
+.ring-progress.is-filling {
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
+}
+
+.ring-progress.is-counting {
+  transition: stroke-dashoffset 1s linear, filter 0.35s ease;
+}
+
+.ring-progress.ring-running {
+  filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.35));
+}
+
+.dial-knob {
+  fill: #ffffff;
+  stroke: rgba(16, 20, 26, 0.55);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+  transition: r 0.15s ease, opacity 0.2s ease;
+}
+
+.progress-ring.is-interactive:hover .dial-knob,
+.progress-ring.is-dragging .dial-knob {
+  r: 8.5;
+}
+
+/* --- TEKS WAKTU & STATUS --- */
 .time-center {
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
+  pointer-events: none;
 }
 
 .time-text {
-  font-size: 3rem;
+  font-size: clamp(2.3rem, 9vw, 2.65rem);
   font-weight: 700;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
@@ -414,6 +555,16 @@ body {
   color: #ff8577;
 }
 
+.extra-hours-badge {
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
 .status-text {
   font-size: 0.74rem;
   font-weight: 500;
@@ -422,6 +573,7 @@ body {
   color: rgba(235, 242, 248, 0.75);
 }
 
+/* --- TOMBOL AKSI KONTROL --- */
 .actions {
   display: flex;
   gap: 0.6rem;
@@ -430,13 +582,17 @@ body {
 
 .actions button {
   flex: 1;
-  padding: 0.68rem 0;
+  min-height: 44px; /* Target sentuh minimal 44px untuk mobile */
+  padding: 0.7rem 0;
   border-radius: 14px;
   font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.22s ease;
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn-start {
@@ -477,119 +633,135 @@ body {
   transform: none;
 }
 
-/* --- PILIHAN BAHASA DI PANEL PENGATURAN --- */
-.lang-group {
-  display: flex;
-  gap: 0.3rem;
-  padding: 0.2rem;
-  border-radius: 10px;
-  background: rgba(12, 15, 20, 0.45);
+/* ============================================================
+   RESPONSIVITAS MOBILE & TABLET (MEDIA QUERIES)
+   ============================================================ */
+
+/* --- TAMPILAN DESKTOP (LAYAR LEBAR) --- */
+@media (min-width: 641px) {
+  .dock-backdrop {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
-.lang-btn {
-  flex: 1;
-  padding: 0.35rem 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: rgba(235, 240, 245, 0.65);
-  font-size: 0.74rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
+/* --- TAMPILAN MOBILE STANDAR (PORTRAIT < 640px) --- */
+@media (max-width: 640px) {
+  .top-left-dock {
+    top: max(0.85rem, calc(var(--safe-top) + 0.5rem));
+    left: max(0.85rem, calc(var(--safe-left) + 0.5rem));
+  }
+
+  .customizer-panel {
+    width: calc(100vw - 2rem);
+    max-width: 320px;
+    padding: 0.95rem;
+    gap: 0.75rem;
+    border-radius: 18px;
+  }
+
+  .glass-card {
+    max-width: min(340px, calc(100vw - 2rem));
+    padding: 1.5rem 1.25rem;
+    border-radius: 24px;
+    gap: 1.2rem;
+  }
+
+  .circle-wrapper {
+    width: clamp(210px, 62vw, 240px);
+    height: clamp(210px, 62vw, 240px);
+  }
+
+  .actions button {
+    padding: 0.75rem 0;
+  }
 }
 
-.lang-btn.active {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+/* --- TAMPILAN MOBILE ULTRA-COMPACT (LAYAR KECIL < 360px) --- */
+@media (max-width: 360px) {
+  .glass-card {
+    padding: 1.25rem 0.95rem;
+    gap: 0.95rem;
+  }
+
+  .circle-wrapper {
+    width: 195px;
+    height: 195px;
+  }
+
+  .time-text {
+    font-size: 2.1rem;
+  }
+
+  .input-row {
+    font-size: 0.82rem;
+  }
+
+  .input-row input {
+    width: 58px;
+    padding: 0.35rem 0.4rem;
+  }
+
+  .actions {
+    gap: 0.4rem;
+  }
+
+  .actions button {
+    font-size: 0.8rem;
+  }
 }
 
-/* --- DIAL LINGKARAN INTERAKTIF --- */
-.circle-wrapper {
-  position: relative;
-  width: 248px;
-  height: 248px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  user-select: none;
-}
+/* --- TAMPILAN MOBILE LANDSCAPE (TINGGI LAYAR TERBATAS < 540px) --- */
+@media (max-height: 540px) and (orientation: landscape) {
+  .scene-container {
+    overflow-y: auto;
+    align-items: flex-start;
+    padding-top: max(0.75rem, var(--safe-top));
+    padding-bottom: max(0.75rem, var(--safe-bottom));
+  }
 
-.progress-ring {
-  transform: rotate(-90deg);
-  touch-action: none;
-}
+  .top-left-dock {
+    position: fixed;
+    top: max(0.5rem, var(--safe-top));
+    left: max(0.5rem, var(--safe-left));
+  }
 
-.progress-ring.is-interactive {
-  cursor: grab;
-}
+  .glass-card {
+    margin: auto;
+    padding: 1rem 1.25rem;
+    max-width: 440px;
+    gap: 0.8rem;
+    border-radius: 20px;
+  }
 
-.progress-ring.is-dragging {
-  cursor: grabbing;
-}
+  .circle-wrapper {
+    width: 175px;
+    height: 175px;
+  }
 
-/* Matikan transisi CSS saat user menggeser manual agar pergerakan 60fps instan */
-.ring-progress.no-transition {
-  transition: none;
-}
+  .time-text {
+    font-size: 1.95rem;
+  }
 
-.dial-knob {
-  fill: #ffffff;
-  stroke: rgba(16, 20, 26, 0.55);
-  stroke-width: 2.5;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
-  transition: r 0.15s ease, opacity 0.2s ease;
-}
+  .status-text {
+    font-size: 0.68rem;
+  }
 
-.progress-ring.is-interactive:hover .dial-knob,
-.progress-ring.is-dragging .dial-knob {
-  r: 8.5;
-}
+  .input-row {
+    font-size: 0.82rem;
+  }
 
-.time-center {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  pointer-events: none;
-}
+  .actions {
+    gap: 0.45rem;
+  }
 
-.time-text {
-  font-size: 2.65rem;
-  font-weight: 700;
-  color: #ffffff;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.4);
-  transition: color 0.3s ease;
-}
+  .actions button {
+    min-height: 38px;
+    padding: 0.45rem 0;
+  }
 
-.extra-hours-badge {
-  padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: #ffffff;
-}
-
-.drag-hint {
-  font-size: 0.72rem;
-  color: rgba(235, 242, 248, 0.55);
-  margin-top: -0.5rem;
-}
-/* Animasi sweep penuh saat tombol Mulai ditekan */
-.ring-progress.is-filling {
-  transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease;
-}
-
-/* Penyusutan mulus tiap detik sampai waktu 0 */
-.ring-progress.is-counting {
-  transition: stroke-dashoffset 1s linear, filter 0.35s ease;
-}
-
-.ring-progress.ring-running {
-  filter: drop-shadow(0 0 10px rgba(34, 197, 94, 0.35));
+  .customizer-panel {
+    max-height: calc(100dvh - 3.5rem);
+  }
 }

@@ -219,7 +219,28 @@ Sebelumnya terjadi kendala di mana tema Kafe Malam tidak memunculkan gambar anim
 
 ---
 
-## 6. Panduan Menjalankan Aplikasi
+## 6. Desain & Fitur Responsivitas Mobile
+
+Aplikasi telah dioptimalkan secara mendalam untuk mendukung berbagai ukuran layar, khususnya perangkat seluler (*mobile devices*):
+1. **Dynamic Viewport (`100dvh`) & Safe Area Insets**:
+   - Menggunakan `100dvh` (Dynamic Viewport Height) untuk menghindari isu terpotongnya konten oleh bilah navigasi dan URL bar dinamis di iOS Safari dan Chrome Android.
+   - Mengintegrasikan variabel `env(safe-area-inset-top)` dsb. sehingga komponen tidak terhalang oleh *notch*, *Dynamic Island*, maupun gesture indicator di bagian bawah layar.
+2. **Pencegahan Auto-Zoom iOS**:
+   - Input menit dan URL diatur dengan font minimum 16px pada tampilan mobile serta konfigurasi `viewport-fit=cover`, mencegah perilaku Safari yang otomatis memperbesar halaman saat mengetik.
+   - Input durasi dilengkapi `inputmode="numeric"` dan `pattern="[0-9]*"` agar langsung membuka numeric keypad di ponsel.
+3. **Penyempurnaan Interaksi Sentuh (Touch UX)**:
+   - Penggunaan `setPointerCapture` dan penanganan `pointercancel` pada [useCircularDial.js](src/composables/useCircularDial.js) memastikan pergerakan jari saat memutar cincin waktu tidak terputus meskipun jari bergerak cepat atau sedikit keluar dari area SVG.
+   - Ukuran tombol aksi dan kontrol disesuaikan dengan target sentuh standar minimal 44px.
+4. **Dock Pengaturan & Backdrop Dismiss**:
+   - Menampilkan *backdrop overlay* saat panel pengaturan terbuka di mobile, memungkinkan pengguna menutup panel dengan sekali ketuk di luar area pengaturan.
+   - Panel pengaturan dibatasi tingginya dengan *vertical scroll* halus sehingga semua opsi tetap dapat diakses di layar pendek.
+5. **Mode Landscape & Layar Kompak**:
+   - Media query khusus untuk mode landscape ponsel (`max-height: 540px`) yang secara otomatis menyusutkan ukuran dial dan menyesuaikan margin agar tidak ada elemen yang terpotong.
+   - Skalabilitas partikel hujan pada [useRainCanvas.js](src/composables/useRainCanvas.js) proporsional terhadap luas layar ponsel untuk menjaga performa stabil 60 FPS dan menghemat konsumsi baterai.
+
+---
+
+## 7. Panduan Menjalankan Aplikasi
 
 ```bash
 # 1. Memasang dependensi

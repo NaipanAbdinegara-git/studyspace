@@ -39,16 +39,28 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     onUpdateMinutes(newMinutes);
   };
 
-  const stopDragging = () => {
+  const stopDragging = (event) => {
     if (!isDragging.value) return;
     isDragging.value = false;
+    if (event?.target?.releasePointerCapture && event.pointerId !== undefined) {
+      try {
+        event.target.releasePointerCapture(event.pointerId);
+      } catch {}
+    }
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', stopDragging);
+    window.removeEventListener('pointercancel', stopDragging);
   };
 
   const startDragging = (event) => {
     if (isDisabled.value || !svgRef.value) return;
     event.preventDefault();
+
+    if (event.target?.setPointerCapture && event.pointerId !== undefined) {
+      try {
+        event.target.setPointerCapture(event.pointerId);
+      } catch {}
+    }
 
     isDragging.value = true;
     // Sinkronkan total sudut awal berdasarkan menit saat ini
@@ -57,6 +69,7 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
 
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', stopDragging);
+    window.addEventListener('pointercancel', stopDragging);
   };
 
   onUnmounted(() => {
