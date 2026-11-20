@@ -501,6 +501,31 @@ body {
   transition: none;
 }
 
+/* Animasi sweep kembali ke awal saat slider mencapai putaran penuh */
+.ring-progress.is-rewinding {
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.35s ease !important;
+  filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.75)) !important;
+}
+
+.dial-knob.is-rewinding {
+  animation: knobRewindPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes knobRewindPulse {
+  0% {
+    r: 6.5px;
+    filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.9));
+  }
+  50% {
+    r: 9.5px;
+    filter: drop-shadow(0 0 20px rgba(255, 255, 255, 1));
+  }
+  100% {
+    r: 6.5px;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5));
+  }
+}
+
 .ring-ending {
   stroke: #ff6b5b !important;
   filter: drop-shadow(0 0 14px rgba(255, 107, 91, 0.5));

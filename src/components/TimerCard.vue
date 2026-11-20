@@ -33,7 +33,7 @@ const emit = defineEmits([
 const { t } = useI18n();
 const svgRef = ref(null);
 
-const { isDragging, startDragging } = useCircularDial(svgRef, {
+const { isDragging, isRewinding, startDragging } = useCircularDial(svgRef, {
   isDisabled: toRef(props, 'isRunning'),
   getCurrentMinutes: () => Math.max(0, Math.round(props.timeLeft / 60)),
   onUpdateMinutes: (minutes) => emit('dial-minutes', minutes),
@@ -94,7 +94,8 @@ const onInput = (event) => {
             'ring-running': hasStarted && !isEnding,
             'is-filling': isFilling,
             'is-counting': hasStarted && !isFilling && !isDragging,
-            'no-transition': isDragging,
+            'is-rewinding': isRewinding,
+            'no-transition': isDragging && !isRewinding,
           }"
           :style="
             hasStarted && !isEnding
@@ -114,6 +115,7 @@ const onInput = (event) => {
         <circle
           v-if="!hasStarted && !isRunning"
           class="dial-knob"
+          :class="{ 'is-rewinding': isRewinding }"
           :cx="knobPosition.x"
           :cy="knobPosition.y"
           r="6.5"

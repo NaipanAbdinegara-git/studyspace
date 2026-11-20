@@ -2,6 +2,8 @@ import { ref, onUnmounted } from 'vue';
 
 export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdateMinutes }) {
   const isDragging = ref(false);
+  const isRewinding = ref(false);
+  let rewindTimeout = null;
   let lastAngle = 0;
   let accumulatedRadians = 0;
 
@@ -22,10 +24,13 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     let delta = currentAngle - lastAngle;
 
     // Deteksi melewati titik jam 12 (wrap-around) untuk menghitung putaran penuh berikutnya
+    let isClockwiseWrap = false;
     if (delta > Math.PI) {
       delta -= 2 * Math.PI;
     } else if (delta < -Math.PI) {
       delta += 2 * Math.PI;
+      // Melewati jam 12 searah jarum jam: slider baru saja penuh (60 mnt) dan berputar ke awal
+      isClockwiseWrap = true;
     }
 
     lastAngle = currentAngle;
@@ -34,6 +39,14 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     const minRadians = (1 / 60) * 2 * Math.PI;
     const maxRadians = 12 * 2 * Math.PI;
     accumulatedRadians = Math.min(maxRadians, Math.max(minRadians, accumulatedRadians + delta));
+
+    if (isClockwiseWrap) {
+      isRewinding.value = true;
+      clearTimeout(rewindTimeout);
+      rewindTimeout = setTimeout(() => {
+        isRewinding.value = false;
+      }, 450);
+    }
 
     const newMinutes = Math.max(1, Math.round((accumulatedRadians / (2 * Math.PI)) * 60));
     onUpdateMinutes(newMinutes);
@@ -74,10 +87,12 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
 
   onUnmounted(() => {
     stopDragging();
+    clearTimeout(rewindTimeout);
   });
 
   return {
     isDragging,
+    isRewinding,
     startDragging,
   };
 }
