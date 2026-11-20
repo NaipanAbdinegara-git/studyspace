@@ -171,7 +171,7 @@ const selectPreset = (minutes) => {
         <circle
           v-if="!hasStarted && !isRunning"
           class="dial-knob"
-          :class="{ 'is-rewinding': isRewinding }"
+          :class="{ 'is-rewinding': isRewinding, 'no-transition': isDragging && !isRewinding }"
           :cx="knobPosition.x"
           :cy="knobPosition.y"
           r="6.5"

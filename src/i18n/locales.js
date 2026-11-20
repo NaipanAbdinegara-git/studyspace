@@ -21,6 +21,11 @@ export const messages = {
       cafe: 'Kafe Malam',
       autumn: 'Hutan Gugur',
     },
+    music: {
+      button: 'Musik',
+      playing: 'Memutar',
+      paused: 'Jeda',
+    },
     timer: {
       durationLabel: 'Durasi',
       minUnit: 'mnt',
@@ -55,6 +60,11 @@ export const messages = {
       breeze: 'Shaded Terrace',
       cafe: 'Night Cafe',
       autumn: 'Autumn Woods',
+    },
+    music: {
+      button: 'Music',
+      playing: 'Playing',
+      paused: 'Paused',
     },
     timer: {
       durationLabel: 'Duration',

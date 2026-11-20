@@ -1,10 +1,11 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { ref, watch, onUnmounted } from 'vue';
 import './assets/styles/timer.css';
 import { useTimer } from './composables/useTimer';
 import { useThemePrefs } from './composables/useThemePrefs';
 import { useRainCanvas } from './composables/useRainCanvas';
 import AtmosphereDock from './components/AtmosphereDock.vue';
+import MusicPlayer from './components/MusicPlayer.vue';
 import TimerCard from './components/TimerCard.vue';
 
 const canvasRef = ref(null);
@@ -23,6 +24,10 @@ watch(prefs.selectedThemeId, () => {
   lightingTimer = setTimeout(() => {
     isLighting.value = false;
   }, 850);
+});
+
+onUnmounted(() => {
+  clearTimeout(lightingTimer);
 });
 </script>
 
@@ -71,6 +76,7 @@ watch(prefs.selectedThemeId, () => {
 
     <canvas v-show="prefs.isRainEnabled.value" ref="canvasRef" class="rain-canvas"></canvas>
 
+    <!-- Pengaturan Pojok Kiri Atas -->
     <AtmosphereDock
       :locale="prefs.locale.value"
       :presets="prefs.themePresets"
@@ -84,6 +90,10 @@ watch(prefs.selectedThemeId, () => {
       @apply-url="prefs.setCustomUrl"
     />
 
+    <!-- Pemutar Musik Pojok Kanan Atas -->
+    <MusicPlayer />
+
+    <!-- Kartu Timer Utama -->
     <TimerCard
       v-model="timer.inputMinutes.value"
       :time-left="timer.timeLeft.value"
