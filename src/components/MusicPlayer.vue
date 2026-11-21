@@ -23,6 +23,8 @@ let pressTimer = null;
 let closeTimer = null;
 let customObjectUrl = null;
 
+const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
 const tracks = computed(() => [
   { id: 'ambient-1', label: t('music.trackOne'), src: '/music.mp3', type: 'audio' },
   { id: 'ambient-2', label: t('music.trackTwo'), src: '/music.wav', type: 'audio' },
@@ -40,7 +42,16 @@ const isYouTubeTrack = computed(() => selectedTrack.value?.type === 'youtube');
 const ytEmbedUrl = computed(() => {
   if (!isYouTubeTrack.value || !selectedTrack.value.videoId) return '';
   const id = selectedTrack.value.videoId;
-  return `https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&controls=0&playsinline=1`;
+  const params = new URLSearchParams({
+    autoplay: '1',
+    loop: '1',
+    playlist: id,
+    enablejsapi: '1',
+    controls: '0',
+    playsinline: '1',
+    origin,
+  });
+  return `https://www.youtube.com/embed/${id}?${params.toString()}`;
 });
 
 const extractYouTubeId = (url) => {
@@ -53,13 +64,38 @@ const extractYouTubeId = (url) => {
 const sendYtCommand = (func, args = []) => {
   ytIframeRef.value?.contentWindow?.postMessage(
     JSON.stringify({ event: 'command', func, args }),
-    '*'
+    'https://www.youtube.com'
   );
 };
 
 const onYtIframeLoad = () => {
+  ytIframeRef.value?.contentWindow?.postMessage(
+    JSON.stringify({ event: 'listening', id: 1 }),
+    'https://www.youtube.com'
+  );
+  sendYtCommand('unMute');
   sendYtCommand('setVolume', [65]);
   if (isPlaying.value) sendYtCommand('playVideo');
+};
+
+const onWindowMessage = (event) => {
+  if (event.origin !== 'https://www.youtube.com') return;
+  try {
+    const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+    if (data?.event === 'onError') {
+      isPlaying.value = false;
+      isPickerOpen.value = true;
+      isImportOpen.value = true;
+      importError.value =
+        'Video ini dibatasi pemilik hak cipta untuk diputar di luar YouTube. Coba link versi lain (misal audio/lirik/cover).';
+    }
+    if (data?.event === 'onStateChange') {
+      if (data.info === 1) isPlaying.value = true;
+      if (data.info === 2) isPlaying.value = false;
+    }
+  } catch {
+    // Abaikan message non-JSON dari extension browser
+  }
 };
 
 const togglePlay = async () => {
@@ -73,6 +109,8 @@ const togglePlay = async () => {
       sendYtCommand('pauseVideo');
       isPlaying.value = false;
     } else {
+      sendYtCommand('unMute');
+      sendYtCommand('setVolume', [65]);
       sendYtCommand('playVideo');
       isPlaying.value = true;
     }
@@ -222,7 +260,7 @@ const onPressStart = (e) => {
   pressTimer = setTimeout(() => {
     longPressTriggered.value = true;
     isPressing.value = false;
-    navigator.vibrate?.(18); // Getaran halus di Android saat menu terbuka
+    navigator.vibrate?.(18);
     openPicker();
   }, 500);
 };
@@ -249,6 +287,7 @@ const onKeydown = (e) => {
 
 onMounted(() => {
   if (audioRef.value) audioRef.value.volume = 0.65;
+  window.addEventListener('message', onWindowMessage);
   document.addEventListener('pointerdown', onDocumentPointerDown);
   document.addEventListener('keydown', onKeydown);
 });
@@ -257,6 +296,7 @@ onUnmounted(() => {
   clearTimeout(hoverTimer);
   clearTimeout(pressTimer);
   clearTimeout(closeTimer);
+  window.removeEventListener('message', onWindowMessage);
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   document.removeEventListener('keydown', onKeydown);
   if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
@@ -280,11 +320,12 @@ onUnmounted(() => {
     <iframe
       v-if="isYouTubeTrack"
       ref="ytIframeRef"
+      :key="selectedTrack.videoId"
       :src="ytEmbedUrl"
       allow="autoplay; encrypted-media"
       tabindex="-1"
       aria-hidden="true"
-      style="position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0;"
+      style="position: fixed; bottom: 0; right: 0; width: 200px; height: 200px; opacity: 0.001; pointer-events: none; border: 0; z-index: -1;"
       @load="onYtIframeLoad"
     ></iframe>
 
