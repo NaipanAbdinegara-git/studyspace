@@ -4,7 +4,7 @@
 
 ## Ringkasan
 
-StudySpace adalah aplikasi web satu halaman untuk sesi fokus. UI dibangun dengan Vue 3 Composition API dan Single File Components, dibundel dengan Vite. Pengguna dapat mengatur hitung mundur 0–720 menit, memilih suasana GIF, mengunggah atau menautkan media latar, menyalakan efek hujan, memilih bahasa Indonesia/Inggris, dan memutar musik latar.
+StudySpace adalah aplikasi web satu halaman untuk sesi fokus. UI dibangun dengan Vue 3 Composition API dan Single File Components, dibundel dengan Vite. Pengguna dapat mengatur hitung mundur 0–720 menit, memilih suasana WebM, mengunggah atau menautkan media latar, menyalakan efek hujan, memilih bahasa Indonesia/Inggris, dan memutar musik latar.
 
 **Stack:** JavaScript ES modules, Vue 3, Vite 8, vue-i18n 11, Tailwind CSS 4 melalui plugin Vite, serta server Node.js dengan `better-sqlite3` untuk riwayat sesi fokus. Gaya visual utama ditulis dalam CSS biasa di `src/assets/styles/timer.css`. Tidak ada router; status timer berada di memori browser dan riwayat sesi disimpan di SQLite lokal.
 
@@ -28,7 +28,7 @@ Catatan: kedua perintah lint yang dipanggil `npm run lint` memakai opsi `--fix`;
 ```text
 StudySpace/
 ├── public/
-│   ├── backgrounds/{autumn,breeze,cafe}.gif   # preset yang dipakai aplikasi
+│   ├── backgrounds/{autumn,breeze,cafe}.webm  # preset video teroptimasi (sumber GIF tetap ada)
 │   ├── favicon.ico
 │   ├── music.mp3                               # sumber audio utama
 │   └── music.wav                               # fallback source audio
@@ -90,13 +90,13 @@ Komponen anak mengirim event ke `App.vue`; logika state berada terutama di compo
 
 State timer terdiri dari `inputMinutes`, `totalSeconds`, `timeLeft`, `isRunning`, `hasStarted`, `isFilling`, dan `isFinished`. Interval berjalan tiap 1000 ms; ketika mencapai nol, timer berhenti dan status selesai ditampilkan. Interval dan timeout animasi dibersihkan ketika composable dilepas.
 
-Durasi dapat diubah lewat input angka, stepper ±5 menit, preset 15/25/45/60, atau dial. Dial hanya dapat dipakai saat timer tidak berjalan. Rentang composable adalah 0–720 menit; drag dial sendiri membatasi 1–720. Tombol Start nonaktif pada waktu nol. Reset mengatur durasi menjadi nol, bukan mengembalikan 25 menit. Mengubah input memicu `setTime()`, yang menerapkan input dan menghentikan sesi.
+Durasi dapat diubah lewat input angka, stepper ±5 menit, preset 15/25/45/60, atau dial. Dial hanya dapat dipakai saat timer tidak berjalan. Knob dial mengikuti sudut pointer secara kontinu, sementara nilai durasi dibulatkan per menit. Preset yang terpilih tetap disorot selama timer berjalan; preset lain dinonaktifkan namun tetap terlihat. Rentang composable adalah 0–720 menit; drag dial sendiri membatasi 1–720. Tombol Start nonaktif pada waktu nol. Reset mengatur durasi menjadi nol, bukan mengembalikan 25 menit. Mengubah input memicu `setTime()`, yang menerapkan input dan menghentikan sesi.
 
 Lingkaran memakai SVG berpusat di `(124,124)`, radius 98. Saat mode pengaturan, cincin merepresentasikan siklus menit dalam 60 menit; badge menunjukkan jumlah jam tambahan. Setelah sesi dimulai, cincin merepresentasikan sisa waktu relatif terhadap total durasi. Waktu ditampilkan `MM:SS` atau `HH:MM:SS` bila ada jam.
 
 ### `src/composables/useCircularDial.js`
 
-Mengubah posisi pointer menjadi sudut terhadap pusat SVG dengan `atan2`, mengakumulasi perubahan sudut agar melewati pukul 12 dapat menambah satu putaran 60 menit, lalu mengirim menit ke callback. Total dibatasi 1–720. Event `pointermove`, `pointerup`, dan `pointercancel` dipasang pada `window`; pointer capture dicoba pada target dan listener/timeout dibersihkan saat selesai/unmount. `isRewinding` hanya mengendalikan animasi visual ketika melewati batas putaran.
+Mengubah posisi pointer menjadi sudut terhadap pusat SVG dengan `atan2`, mengakumulasi perubahan sudut agar melewati pukul 12 dapat menambah satu putaran 60 menit, lalu mengirim menit ke callback. Posisi knob memakai progres sudut pecahan agar geraknya tidak tersendat pada interval menit; nilai durasi tetap dibulatkan. Total dibatasi 1–720. Event `pointermove`, `pointerup`, dan `pointercancel` dipasang pada `window`; pointer capture dicoba pada target dan listener/timeout dibersihkan saat selesai/unmount. Efek glow rewind bertahan sejenak setelah gerak ring selesai, lalu memudar.
 
 ### `src/composables/useThemePrefs.js`
 
@@ -106,7 +106,7 @@ Unggah file membuat object URL dan mengklasifikasikan file video berdasarkan MIM
 
 ### Tema dan hujan
 
-`src/constants/themes.js` mendefinisikan tema `breeze`, `cafe`, dan `autumn`: path GIF publik, fallback gradient, dan tiga warna aksen. Konfigurasi hujan `gerimis`, `sedang`, `deras` menentukan jumlah dasar tetesan, kecepatan, angin, dan opacity.
+`src/constants/themes.js` mendefinisikan tema `breeze`, `cafe`, dan `autumn`: path WebM publik, fallback gradient, dan tiga warna aksen. WebM preset dikodekan VP9 pada 20 FPS dan resolusi maksimum 1280×720; GIF sumber tetap disimpan di `public/backgrounds/`. Konfigurasi hujan `gerimis`, `sedang`, `deras` menentukan jumlah dasar tetesan, kecepatan, angin, dan opacity.
 
 `useRainCanvas.js` menggambar tetesan, percikan, dan riak dengan Canvas 2D dan `requestAnimationFrame`. Jumlah tetesan disesuaikan berdasarkan luas layar (faktor 0.45–1.2 terhadap 1280×720). Resize mengubah dimensi canvas dan menyinkronkan jumlah tetes. Saat dimatikan/unmount, frame dibatalkan, array partikel dibuang, dan canvas dibersihkan. Efek hanya visual; tidak menggunakan dependensi `raindrop-fx` pada kode yang ditemukan.
 
@@ -122,7 +122,7 @@ Unggah file membuat object URL dan mengklasifikasikan file video berdasarkan MIM
 
 ### Styling dan aset
 
-`timer.css` memuat layout full-screen, safe-area CSS variables, backdrop blur, animasi, kontrol timer/music, dan breakpoint desktop, mobile (≤640px), layar sangat sempit (≤360px), serta landscape pendek (≤540px). `index.html` memakai `viewport-fit=cover`, mematikan zoom pengguna pada viewport, dan menetapkan judul `StudySpace - Focus Timer`. Preset GIF dan audio berada di `public/` sehingga diakses dari URL root sesuai konfigurasi base Vite.
+`timer.css` memuat layout full-screen, safe-area CSS variables, backdrop blur, animasi, kontrol timer/music, dan breakpoint desktop, mobile (≤640px), layar sangat sempit (≤360px), serta landscape pendek (≤540px). `index.html` memakai `viewport-fit=cover`, mematikan zoom pengguna pada viewport, dan menetapkan judul `StudySpace - Focus Timer`. Preset WebM dan audio berada di `public/` sehingga diakses dari URL root sesuai konfigurasi base Vite. Hujan canvas tidak dikurangi atau diubah oleh optimisasi media.
 
 ## Konfigurasi dan dependensi penting
 

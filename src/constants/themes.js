@@ -3,7 +3,7 @@ export const COOKIE_NAME = 'focus_timer_prefs_v3';
 export const THEME_PRESETS = [
   {
     id: 'breeze',
-    media: '/backgrounds/breeze.gif',
+    media: '/backgrounds/breeze.webm',
     fallbackGradient: 'linear-gradient(180deg, #1e2d2b 0%, #2f4842 55%, #5c6b58 100%)',
     accentStart: '#b7e4c7',
     accentMid: '#74c69d',
@@ -11,7 +11,7 @@ export const THEME_PRESETS = [
   },
   {
     id: 'cafe',
-    media: '/backgrounds/cafe.gif',
+    media: '/backgrounds/cafe.webm',
     fallbackGradient: 'linear-gradient(180deg, #1b1826 0%, #3d2526 55%, #b8622b 100%)',
     accentStart: '#ffd180',
     accentMid: '#ff9e43',
@@ -19,7 +19,7 @@ export const THEME_PRESETS = [
   },
   {
     id: 'autumn',
-    media: '/backgrounds/autumn.gif',
+    media: '/backgrounds/autumn.webm',
     fallbackGradient: 'linear-gradient(180deg, #1f1916 0%, #4a2c1d 55%, #9c5227 100%)',
     accentStart: '#f6bd60',
     accentMid: '#e07a3f',

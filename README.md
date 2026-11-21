@@ -1,11 +1,11 @@
 # StudySpace
 
-StudySpace adalah aplikasi fokus berbasis web: atur timer hingga 12 jam, pilih GIF suasana, nyalakan hujan, dan putar musik latar. Antarmuka menggunakan Vue 3 dan Vite, dengan bahasa Indonesia dan English.
+StudySpace adalah aplikasi fokus berbasis web: atur timer hingga 12 jam, pilih suasana WebM, nyalakan hujan, dan putar musik latar. Antarmuka menggunakan Vue 3 dan Vite, dengan bahasa Indonesia dan English.
 
 ## Fitur
 
 - Timer fokus dengan preset 15, 25, 45, 60 menit, input durasi, stepper, dan dial melingkar. Batas maksimum 720 menit.
-- Preset latar Teras Teduh, Kafe Malam, dan Hutan Gugur, ditambah unggah gambar/GIF/video atau URL media.
+- Preset latar WebM teroptimasi untuk Teras Teduh, Kafe Malam, dan Hutan Gugur, ditambah unggah gambar/GIF/video atau URL media. Hujan canvas tetap menjadi efek terpisah.
 - Efek hujan canvas dengan pilihan gerimis, sedang, dan deras.
 - Musik loop dengan kontrol putar/jeda. Hover sekitar 1,2 detik atau tekan-tahan di ponsel untuk membuka pemilih dua slot musik bawaan, plus impor file atau URL.
 - Preferensi bahasa, tema, dan hujan disimpan di cookie browser selama 30 hari. Sesi timer yang selesai disimpan di SQLite lokal (`data/studyspace.sqlite`) dan ditampilkan sebagai ringkasan bulanan. File yang diunggah memakai object URL sementara dan perlu dipilih ulang setelah reload.

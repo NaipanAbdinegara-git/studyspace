@@ -3,7 +3,10 @@ import { ref, onUnmounted } from 'vue';
 export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdateMinutes }) {
   const isDragging = ref(false);
   const isRewinding = ref(false);
+  const isRewindGlow = ref(false);
+  const dragProgress = ref(null);
   let rewindTimeout = null;
+  let rewindGlowTimeout = null;
   let lastAngle = 0;
   let accumulatedRadians = 0;
 
@@ -39,13 +42,19 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     const minRadians = (1 / 60) * 2 * Math.PI;
     const maxRadians = 12 * 2 * Math.PI;
     accumulatedRadians = Math.min(maxRadians, Math.max(minRadians, accumulatedRadians + delta));
+    dragProgress.value = accumulatedRadians / (2 * Math.PI);
 
     if (isClockwiseWrap) {
       isRewinding.value = true;
+      isRewindGlow.value = true;
       clearTimeout(rewindTimeout);
+      clearTimeout(rewindGlowTimeout);
       rewindTimeout = setTimeout(() => {
         isRewinding.value = false;
       }, 450);
+      rewindGlowTimeout = setTimeout(() => {
+        isRewindGlow.value = false;
+      }, 700);
     }
 
     const newMinutes = Math.max(1, Math.round((accumulatedRadians / (2 * Math.PI)) * 60));
@@ -55,6 +64,7 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
   const stopDragging = (event) => {
     if (!isDragging.value) return;
     isDragging.value = false;
+    dragProgress.value = null;
     if (event?.target?.releasePointerCapture && event.pointerId !== undefined) {
       try {
         event.target.releasePointerCapture(event.pointerId);
@@ -78,6 +88,7 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     isDragging.value = true;
     // Sinkronkan total sudut awal berdasarkan menit saat ini
     accumulatedRadians = (getCurrentMinutes() / 60) * 2 * Math.PI;
+    dragProgress.value = accumulatedRadians / (2 * Math.PI);
     lastAngle = getPointerAngle(event.clientX, event.clientY);
 
     window.addEventListener('pointermove', onPointerMove);
@@ -88,11 +99,14 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
   onUnmounted(() => {
     stopDragging();
     clearTimeout(rewindTimeout);
+    clearTimeout(rewindGlowTimeout);
   });
 
   return {
     isDragging,
     isRewinding,
+    isRewindGlow,
+    dragProgress,
     startDragging,
   };
 }

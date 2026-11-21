@@ -575,8 +575,12 @@ body {
 }
 
 .chip-btn:disabled {
-  opacity: 0.35;
+  opacity: 0.68;
   cursor: not-allowed;
+}
+
+.chip-btn.active:disabled {
+  opacity: 1;
 }
 
 /* Dial Lingkaran & SVG Progress */
@@ -618,7 +622,7 @@ body {
 }
 
 .ring-progress.no-transition {
-  transition: none;
+  transition: stroke-dashoffset 0s, filter 0.55s ease;
 }
 
 .ring-progress.is-filling {
@@ -631,6 +635,10 @@ body {
 
 .ring-progress.is-rewinding {
   transition: stroke-dashoffset 0.45s var(--ease-smooth), filter 0.35s ease !important;
+  filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.75)) !important;
+}
+
+.ring-progress.rewind-glow {
   filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.75)) !important;
 }
 

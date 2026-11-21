@@ -1,5 +1,5 @@
 <script setup>
-import { ref, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCircularDial } from '../composables/useCircularDial';
 
@@ -34,10 +34,19 @@ const emit = defineEmits([
 const { t } = useI18n();
 const svgRef = ref(null);
 
-const { isDragging, isRewinding, startDragging } = useCircularDial(svgRef, {
+const { isDragging, isRewinding, isRewindGlow, dragProgress, startDragging } = useCircularDial(svgRef, {
   isDisabled: toRef(props, 'isRunning'),
   getCurrentMinutes: () => Math.max(0, Math.round(props.timeLeft / 60)),
   onUpdateMinutes: (minutes) => emit('dial-minutes', minutes),
+});
+
+const liveKnobPosition = computed(() => {
+  if (dragProgress.value === null) return props.knobPosition;
+  const angle = dragProgress.value * 2 * Math.PI;
+  return {
+    x: props.center + props.radius * Math.cos(angle),
+    y: props.center + props.radius * Math.sin(angle),
+  };
 });
 
 const onInput = (event) => {
@@ -109,9 +118,9 @@ const selectPreset = (minutes) => {
           :key="mins"
           type="button"
           class="chip-btn"
-          :class="{ active: modelValue === mins && !isRunning }"
+          :class="{ active: modelValue === mins }"
           :disabled="isRunning"
-          :style="modelValue === mins && !isRunning ? { borderColor: theme.accentMid, color: '#ffffff', background: `${theme.accentMid}33` } : undefined"
+          :style="modelValue === mins ? { borderColor: theme.accentMid, color: '#ffffff', background: `${theme.accentMid}33` } : undefined"
           @click="selectPreset(mins)"
         >
           {{ mins }}m
@@ -153,6 +162,7 @@ const selectPreset = (minutes) => {
             'is-filling': isFilling,
             'is-counting': hasStarted && !isFilling && !isDragging,
             'is-rewinding': isRewinding,
+            'rewind-glow': isRewindGlow,
             'no-transition': isDragging && !isRewinding,
           }"
           :style="
@@ -173,9 +183,9 @@ const selectPreset = (minutes) => {
         <circle
           v-if="!hasStarted || isFinished"
           class="dial-knob"
-          :class="{ 'is-rewinding': isRewinding, 'no-transition': isDragging && !isRewinding }"
-          :cx="knobPosition.x"
-          :cy="knobPosition.y"
+          :class="{ 'is-rewinding': isRewinding, 'no-transition': isDragging }"
+          :cx="liveKnobPosition.x"
+          :cy="liveKnobPosition.y"
           r="6.5"
         />
       </svg>
