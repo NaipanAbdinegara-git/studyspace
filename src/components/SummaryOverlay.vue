@@ -10,18 +10,26 @@ const { t, locale } = useI18n();
 const summaryVisible = ref(false);
 const dismissedSessionId = ref(null);
 const summaryMonth = ref(getLocalMonth());
-const summaryData = ref({ days: [], totalMinutes: 0, totalSessions: 0 });
+const dailySessions = ref([]);
 const summaryError = ref(false);
 const completionVisible = computed(() => Boolean(props.completedSession && dismissedSessionId.value !== props.completedSession.id));
 const isOpen = computed(() => completionVisible.value || summaryVisible.value);
 const mode = computed(() => (completionVisible.value ? 'finished' : 'summary'));
+const summaryData = computed(() => {
+  const days = dailySessions.value.filter((entry) => entry.day.startsWith(`${summaryMonth.value}-`));
+  return {
+    days,
+    totalMinutes: days.reduce((total, entry) => total + entry.minutes, 0),
+    totalSessions: days.reduce((total, entry) => total + entry.sessions, 0),
+  };
+});
 const monthDays = computed(() => {
   const [year, month] = summaryMonth.value.split('-').map(Number);
   const count = new Date(year, month, 0).getDate();
-  const byDate = new Map(summaryData.value.days.map((item) => [item.day, item]));
+  const byDate = new Map(summaryData.value.days.map((item) => [item.day.slice(-2), item]));
   return Array.from({ length: count }, (_, i) => {
     const date = `${summaryMonth.value}-${String(i + 1).padStart(2, '0')}`;
-    return { date, day: i + 1, ...(byDate.get(date) || {}) };
+    return { date, day: i + 1, ...(byDate.get(date.slice(-2)) || {}) };
   });
 });
 const formattedScore = computed(() => `${Math.floor(summaryData.value.totalMinutes / 60)} ${t('summary.hours')} ${summaryData.value.totalMinutes % 60} ${t('summary.minutes')}`);
@@ -31,16 +39,32 @@ function getLocalMonth() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
-const loadSummary = async () => {
-  summaryError.value = false;
+const storageKey = 'studyspace.focus-summary.v1';
+const normalizeDays = (value) => (Array.isArray(value) ? value : [])
+  .filter((entry) => entry && /^\d{4}-\d{2}-\d{2}$/.test(entry.day)
+    && Number.isFinite(Number(entry.minutes)) && Number(entry.minutes) >= 0
+    && Number.isFinite(Number(entry.sessions)) && Number(entry.sessions) >= 0)
+  .map((entry) => ({ day: entry.day, minutes: Number(entry.minutes), sessions: Number(entry.sessions) }));
+const storageReady = (async () => {
   try {
-    const response = await fetch(`/api/summary?month=${summaryMonth.value}`);
-    if (!response.ok) throw new Error('Summary unavailable');
-    summaryData.value = await response.json();
+    const saved = localStorage.getItem(storageKey);
+    if (saved !== null) {
+      dailySessions.value = normalizeDays(JSON.parse(saved));
+      return;
+    }
+
+    // Import the old server-side history once when this browser has no local copy yet.
+    try {
+      const response = await fetch('/api/summary/legacy');
+      if (!response.ok) return;
+      dailySessions.value = normalizeDays(await response.json());
+      localStorage.setItem(storageKey, JSON.stringify(dailySessions.value));
+    } catch { /* Retry the optional legacy import next time if the API is unavailable. */ }
   } catch {
     summaryError.value = true;
+    dailySessions.value = [];
   }
-};
+})();
 
 const openSummary = () => { summaryVisible.value = true; };
 const viewSummary = () => {
@@ -58,21 +82,20 @@ const shiftMonth = (delta) => {
 };
 const onKeydown = (event) => { if (event.key === 'Escape') close(); };
 
-watch(summaryVisible, (visible) => { if (visible) loadSummary(); });
-watch(summaryMonth, () => { if (summaryVisible.value) loadSummary(); });
 watch(() => props.completedSession, async (session) => {
   if (!session) return;
+  await storageReady;
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   try {
-    const response = await fetch('/api/sessions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ day, durationMinutes: session.durationMinutes }),
-    });
-    if (!response.ok) throw new Error('Session could not be saved');
-    if (summaryVisible.value) loadSummary();
-  } catch { /* Show the completion result even if local storage is temporarily unavailable. */ }
+    const current = dailySessions.value.find((entry) => entry.day === day);
+    dailySessions.value = current
+      ? dailySessions.value.map((entry) => entry.day === day
+        ? { ...entry, minutes: entry.minutes + session.durationMinutes, sessions: entry.sessions + 1 }
+        : entry)
+      : [...dailySessions.value, { day, minutes: session.durationMinutes, sessions: 1 }];
+    localStorage.setItem(storageKey, JSON.stringify(dailySessions.value));
+  } catch { summaryError.value = true; }
 });
 watch(isOpen, (visible) => {
   if (visible) document.addEventListener('keydown', onKeydown);

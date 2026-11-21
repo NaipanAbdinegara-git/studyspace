@@ -6,7 +6,7 @@
 
 StudySpace adalah aplikasi web satu halaman untuk sesi fokus. UI dibangun dengan Vue 3 Composition API dan Single File Components, dibundel dengan Vite. Pengguna dapat mengatur hitung mundur 0–720 menit, memilih suasana WebM, mengunggah atau menautkan media latar, menyalakan efek hujan, memilih bahasa Indonesia/Inggris, dan memutar musik latar.
 
-**Stack:** JavaScript ES modules, Vue 3, Vite 8, vue-i18n 11, Tailwind CSS 4 melalui plugin Vite, serta server Node.js dengan `better-sqlite3` untuk riwayat sesi fokus. Gaya visual utama ditulis dalam CSS biasa di `src/assets/styles/timer.css`. Tidak ada router; status timer berada di memori browser dan riwayat sesi disimpan di SQLite lokal.
+**Stack:** JavaScript ES modules, Vue 3, Vite 8, vue-i18n 11, Tailwind CSS 4 melalui plugin Vite, serta server Node.js. Gaya visual utama ditulis dalam CSS biasa di `src/assets/styles/timer.css`. Tidak ada router; status timer berada di memori browser dan ringkasan sesi disimpan per browser di `localStorage`.
 
 ## Menjalankan
 
@@ -14,7 +14,7 @@ Persyaratan Node.js menurut `package.json`: `^22.18.0 || >=24.12.0`.
 
 ```sh
 npm install
-npm run dev       # Vite dan API SQLite lokal
+npm run dev       # Vite dan server lokal (termasuk migrasi SQLite lama)
 npm run build     # hasil produksi ke dist/
 npm run preview   # sajikan hasil build secara lokal
 npm run lint      # menjalankan lint:oxlint dan lint:eslint
@@ -59,7 +59,7 @@ StudySpace/
 
 ## Arsitektur dan alur state
 
-`src/main.js` membuat aplikasi dengan `createApp(App)`, memasang instance i18n, lalu me-mount ke `#app`. `App.vue` menjadi kompositor utama: membuat instance `useTimer()` dan `useThemePrefs()`, mengaktifkan `useRainCanvas()`, lalu menghubungkan props, `v-model`, dan event ke komponen UI. `SummaryOverlay.vue` mengelola tampilan dan integrasi API-nya sendiri; `App.vue` hanya mengirim sesi yang baru selesai.
+`src/main.js` membuat aplikasi dengan `createApp(App)`, memasang instance i18n, lalu me-mount ke `#app`. `App.vue` menjadi kompositor utama: membuat instance `useTimer()` dan `useThemePrefs()`, mengaktifkan `useRainCanvas()`, lalu menghubungkan props, `v-model`, dan event ke komponen UI. `SummaryOverlay.vue` mengelola tampilan dan penyimpanan lokalnya sendiri; `App.vue` hanya mengirim sesi yang baru selesai.
 
 ```text
 main.js ──> App.vue
@@ -69,7 +69,8 @@ main.js ──> App.vue
              │          └── cookie.js       └── i18n locale
              ├── useRainCanvas ──────────> canvas hujan
              ├── MusicPlayer ────────────> public/music.*
-             └── SummaryOverlay ─────────> /api/summary ──> data/studyspace.sqlite
+             └── SummaryOverlay ─────────> localStorage (per browser)
+                                                └── migrasi lama opsional: /api/summary/legacy
              └── latar video/gambar ─────> public/backgrounds/* atau URL/file
 ```
 
@@ -127,9 +128,9 @@ Unggah file membuat object URL dan mengklasifikasikan file video berdasarkan MIM
 ## Konfigurasi dan dependensi penting
 
 - `vite.config.js`: plugin Vue dan Tailwind; alias `@` menunjuk `src`. Konfigurasi tidak mendefinisikan `base` khusus.
-- `server/index.js`: server Node.js menyediakan API untuk mencatat sesi timer yang selesai dan membaca ringkasan per bulan. Data disimpan di `data/studyspace.sqlite` melalui `better-sqlite3`.
-- `SummaryOverlay.vue`: tombol Summary, popup akhir sesi, skor, kalender bulanan, dan integrasi API untuk menyimpan sesi selesai serta memuat ringkasan.
-- `package.json`: `npm run dev` menjalankan Vite dan server API lokal bersamaan; `npm start` menyajikan build produksi dan API.
+- `server/index.js`: server Node.js menyajikan aplikasi dan menyediakan endpoint lokal read-only untuk migrasi ringkasan SQLite lama.
+- `SummaryOverlay.vue`: tombol Summary, popup akhir sesi, skor, kalender bulanan, dan penyimpanan sesi selesai di `localStorage`.
+- `package.json`: `npm run dev` menjalankan Vite dan server lokal bersamaan; `npm start` menyajikan build produksi.
 - `eslint.config.js`, `.oxlintrc.json`, `.prettierrc.json`: konfigurasi kualitas kode. `jsconfig.json` mendukung alias editor.
 - `package-lock.json`: kunci versi npm; sesuaikan bersama `package.json` ketika dependensi berubah.
 

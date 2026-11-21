@@ -8,7 +8,7 @@ StudySpace adalah aplikasi fokus berbasis web: atur timer hingga 12 jam, pilih s
 - Preset latar WebM teroptimasi untuk Teras Teduh, Kafe Malam, dan Hutan Gugur, ditambah unggah gambar/GIF/video atau URL media. Hujan canvas tetap menjadi efek terpisah.
 - Efek hujan canvas dengan pilihan gerimis, sedang, dan deras.
 - Musik loop dengan kontrol putar/jeda. Hover sekitar 1,2 detik atau tekan-tahan di ponsel untuk membuka pemilih dua slot musik bawaan, plus impor file atau URL.
-- Preferensi bahasa, tema, dan hujan disimpan di cookie browser selama 30 hari. Sesi timer yang selesai disimpan di SQLite lokal (`data/studyspace.sqlite`) dan ditampilkan sebagai ringkasan bulanan. File yang diunggah memakai object URL sementara dan perlu dipilih ulang setelah reload.
+- Preferensi bahasa, tema, dan hujan disimpan di cookie browser selama 30 hari. Ringkasan sesi disimpan di `localStorage` browser, sehingga datanya terpisah untuk setiap browser/perangkat. File yang diunggah memakai object URL sementara dan perlu dipilih ulang setelah reload.
 - Layout responsif untuk desktop dan perangkat mobile.
 
 ## Menjalankan secara lokal
@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Mode pengembangan menjalankan Vite dan API SQLite lokal bersamaan. Untuk penggunaan setelah build, jalankan `npm run build` lalu `npm start`; server lokal menyajikan aplikasi dan API di port 3000 (atau nilai `PORT`).
+Mode pengembangan menjalankan Vite dan server Node lokal bersamaan. Server membaca riwayat SQLite lama hanya untuk migrasi satu kali ke `localStorage` di browser yang sama. Untuk penggunaan setelah build, jalankan `npm run build` lalu `npm start`; server lokal menyajikan aplikasi di port 3000 (atau nilai `PORT`).
 
 Perintah lain:
 
@@ -38,7 +38,7 @@ Perhatian: `npm run lint` menjalankan Oxlint dan ESLint dengan opsi `--fix`, seh
 - `src/App.vue`: menghubungkan timer, preferensi tema, hujan, pemutar musik, dan komponen UI.
 - `src/components/`: kartu timer, dock pengaturan, pemutar musik, dan ringkasan sesi.
 - `src/composables/`: logika timer, dial pointer, preferensi/cookie, dan animasi hujan.
-- `server/index.js`: API sesi fokus dan ringkasan bulanan berbasis `better-sqlite3`.
+- `server/index.js`: server aplikasi dan endpoint lokal read-only untuk migrasi ringkasan SQLite lama.
 - `src/constants/themes.js`: preset tema dan tingkat intensitas hujan.
 - `src/i18n/`: kamus Bahasa Indonesia dan English.
 - `src/assets/styles/timer.css`: styling utama.
