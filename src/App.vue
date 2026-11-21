@@ -114,6 +114,7 @@ onUnmounted(() => {
       :time-left="timer.timeLeft.value"
       :is-running="timer.isRunning.value"
       :has-started="timer.hasStarted.value"
+      :is-finished="timer.isFinished.value"
       :is-filling="timer.isFilling.value"
       :center="timer.center"
       :radius="timer.radius"

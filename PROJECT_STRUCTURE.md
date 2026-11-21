@@ -1,260 +1,145 @@
-# Dokumentasi Struktur Proyek StudySpace
+# Konteks Proyek StudySpace
 
-Dokumen ini berisi hasil penelusuran (scraping), analisis mendalam, struktur direktori, arsitektur data, serta rincian fungsi setiap berkas dalam proyek **StudySpace**.
+> Dokumen ini merangkum implementasi yang benar-benar ada di repositori. Gunakan kode sebagai sumber kebenaran bila dokumentasi dan implementasi berbeda. Perbarui dokumen ini saat mengubah fitur, struktur, dependensi, atau perilaku yang dijelaskan di sini.
 
----
+## Ringkasan
 
-## 1. Ikhtisar Proyek (Project Overview)
+StudySpace adalah aplikasi web satu halaman untuk sesi fokus. UI dibangun dengan Vue 3 Composition API dan Single File Components, dibundel dengan Vite. Pengguna dapat mengatur hitung mundur 0–720 menit, memilih suasana GIF, mengunggah atau menautkan media latar, menyalakan efek hujan, memilih bahasa Indonesia/Inggris, dan memutar musik latar.
 
-**StudySpace** adalah aplikasi web produktivitas berbasis **Vue 3** dan **Vite** yang dirancang sebagai pengatur waktu fokus (fokus/pomodoro timer) dengan suasana imersif. Fitur utama mencakup:
-- **Circular Interactive Dial Timer**: Pengaturan durasi fokus dengan menyeret (*drag*) indikator cincin melingkar (1 putaran = 60 menit, mendukung hingga 12 jam).
-- **Preset Tema & Latar Dinamis**: Pilihan tema latar (Teras Teduh, Kafe Malam, Hutan Gugur), dukungan berkas media kustom (GIF/Video), dan link eksternal.
-- **Efek Cuaca Partikel Kanvas (Rain FX)**: Simulasi hujan interaktif (*canvas particle system*) dengan 3 tingkat intensitas (Gerimis, Sedang, Deras).
-- **Internasionalisasi (i18n)**: Dukungan multi-bahasa (Bahasa Indonesia & English).
-- **Persistensi Preferensi**: Penyimpanan pengaturan bahasa, tema, dan efek cuaca melalui cookies.
+**Stack:** JavaScript ES modules, Vue 3, Vite 8, vue-i18n 11, Tailwind CSS 4 melalui plugin Vite, serta server Node.js dengan `better-sqlite3` untuk riwayat sesi fokus. Gaya visual utama ditulis dalam CSS biasa di `src/assets/styles/timer.css`. Tidak ada router; status timer berada di memori browser dan riwayat sesi disimpan di SQLite lokal.
 
----
+## Menjalankan
 
-## 2. Struktur Direktori Lengkap (Directory Tree)
+Persyaratan Node.js menurut `package.json`: `^22.18.0 || >=24.12.0`.
+
+```sh
+npm install
+npm run dev       # Vite dan API SQLite lokal
+npm run build     # hasil produksi ke dist/
+npm run preview   # sajikan hasil build secara lokal
+npm run lint      # menjalankan lint:oxlint dan lint:eslint
+npm run format    # format src/ dengan Prettier
+```
+
+Catatan: kedua perintah lint yang dipanggil `npm run lint` memakai opsi `--fix`; jalankan dengan ekspektasi bahwa file dapat diubah. Tidak ada skrip test yang didefinisikan pada `package.json` saat ini. Jangan menganggap `npm run lint` sebagai pemeriksaan read-only.
+
+## Peta berkas
 
 ```text
 StudySpace/
-├── .vscode/                               # Konfigurasi workspace Visual Studio Code
-│   ├── extensions.json                    # Rekomendasi ekstensi VS Code (Vue Volar, dll.)
-│   └── settings.json                      # Pengaturan editor VS Code
-├── public/                                # Aset statis publik (disajikan langsung oleh Vite)
-│   ├── backgrounds/                       # Folder direktori latar media preset
-│   │   └── cafe.gif                       # Berkas animasi latar tema Kafe Malam
-│   └── favicon.ico                        # Ikon tab peramban (favicon)
-├── src/                                   # Kode sumber utama aplikasi
-│   ├── assets/                            # Berkas aset tampilan
-│   │   └── styles/
-│   │       └── timer.css                  # Gaya CSS lengkap aplikasi (glassmorphism, anim, dock)
-│   ├── components/                        # Komponen antarmuka pengguna (Vue SFC)
-│   │   ├── AtmosphereDock.vue             # Panel pengaturan dock (Bahasa, Preset Latar, Link/Upload, Hujan)
-│   │   └── TimerCard.vue                  # Kartu pengatur waktu melingkar (SVG Dial, Timer, Kontrol)
-│   ├── composables/                       # Logika reaktif terpisah (Vue Composables)
-│   │   ├── useCircularDial.js             # Logika interaksi drag & kalkulasi sudut putaran SVG ring
-│   │   ├── useRainCanvas.js               # Sistem partikel kanvas 2D untuk simulasi hujan & cipratan air
-│   │   ├── useThemePrefs.js               # Manajemen tema, video/gambar latar, bahasa, & cookie
-│   │   └── useTimer.js                    # Logika hitung mundur, status timer, & format waktu
-│   ├── constants/                         # Nilai konstanta aplikasi
-│   │   └── themes.js                      # Definisi preset tema, warna aksen, gradien, & konfigurasi hujan
-│   ├── i18n/                              # Pengaturan multi-bahasa (vue-i18n)
-│   │   ├── index.js                       # Inisialisasi instansi Vue I18n
-│   │   └── locales.js                     # Kamus terjemahan (Bahasa Indonesia 'id' & English 'en')
-│   ├── utils/                             # Fungsi utilitas pembantu
-│   │   └── cookie                      # Salinan file animasi latar tema Kafe (root public)
-│   ├── cafe.gif.gif.js                      # Utilitas penyimpanan & pembacaan cookie peramban
-│   ├── App.vue                            # Komponen root aplikasi (orchestator latar, dock, & timer)
-│   └── main.js                            # Titik masuk utama aplikasi (inisialisasi Vue & plugin)
-├── .editorconfig                          # Standar format kode editor (indentasi, charset, newline)
-├── .gitattributes                         # Konfigurasi penanganan atribut Git
-├── .gitignore                             # Daftar berkas/folder yang diabaikan oleh Git
-├── .oxlintrc.json                         # Konfigurasi linter Oxlint
-├── .prettierrc.json                       # Konfigurasi pemformat kode Prettier
-├── eslint.config.js                       # Konfigurasi flat config ESLint (Vue, JS, Prettier)
-├── index.html                             # Berkas HTML template utama
-├── jsconfig.json                          # Pemetaan alias modul JS (@ -> ./src)
-├── package.json                           # Metadata proyek, pustaka dependensi, & skrip CLI
-├── package-lock.json                      # Kunci versi dependensi npm
-├── PROJECT_STRUCTURE.md                   # Dokumen struktur & arsitektur proyek (berkas ini)
-├── README.md                              # Dokumentasi ringkas bawaan template Vite
-└── vite.config.js                         # Konfigurasi bundler Vite (plugin Vue & Tailwind CSS)
+├── public/
+│   ├── backgrounds/{autumn,breeze,cafe}.gif   # preset yang dipakai aplikasi
+│   ├── favicon.ico
+│   ├── music.mp3                               # sumber audio utama
+│   └── music.wav                               # fallback source audio
+├── src/
+│   ├── assets/styles/timer.css                 # seluruh layout dan tampilan utama
+│   ├── components/
+│   │   ├── AtmosphereDock.vue                  # bahasa, tema, media kustom, hujan
+│   │   ├── MusicPlayer.vue                     # kontrol audio loop
+│   │   ├── SummaryOverlay.vue                   # popup selesai dan ringkasan fokus
+│   │   └── TimerCard.vue                       # kontrol durasi, dial, status, aksi
+│   ├── composables/
+│   │   ├── useCircularDial.js                  # pointer interaction dial SVG
+│   │   ├── useRainCanvas.js                    # animasi partikel canvas
+│   │   ├── useThemePrefs.js                    # preferensi suasana dan cookie
+│   │   └── useTimer.js                         # state dan hitung mundur
+│   ├── constants/themes.js                     # preset, konfigurasi hujan, nama cookie
+│   ├── i18n/{index.js,locales.js}               # konfigurasi vue-i18n dan kamus id/en
+│   ├── utils/cookie.js                         # baca/tulis cookie JSON
+│   ├── App.vue                                 # komposisi layar dan pengawatan state
+│   └── main.js                                 # bootstrap Vue
+├── index.html                                  # shell HTML, metadata viewport, mount #app
+├── vite.config.js                              # plugin Vue/Tailwind dan alias @
+├── package.json                               # dependensi dan skrip npm
+└── README.md                                   # orientasi singkat proyek
 ```
 
----
+`node_modules/` dan `dist/` adalah direktori hasil/instalasi, bukan kode sumber yang perlu diedit. `.gitignore` mengabaikan keduanya. `.vscode/` berisi preferensi editor.
 
-## 3. Rincian & Fungsi Setiap Berkas (File Breakdown)
+## Arsitektur dan alur state
 
-### 3.1. Berkas Root & Konfigurasi
-
-| Berkas | Deskripsi & Fungsi |
-| :--- | :--- |
-| `package.json` | Mendefinisikan paket dependensi (Vue 3, vue-i18n, Tailwind CSS, raindrop-fx, oxlint, eslint) dan perintah skrip (`dev`, `build`, `lint`, `format`). |
-| `vite.config.js` | Mengatur konfigurasi build Vite, integrasi `@vitejs/plugin-vue`, `@tailwindcss/vite`, serta konfigurasi alias `@` mengarah ke folder `/src`. |
-| `index.html` | Entry point dokumen web tempat elemen mount `#app` berada. Memuat favicon dan script `/src/main.js`. |
-| `eslint.config.js` | Mengatur aturan linting menggunakan flat config ESLint versi terbaru yang mendukung Vue 3 SFC dan format Prettier. |
-| `.prettierrc.json` | Konfigurasi pemformatan kode otomatis untuk menjaga kerapian penulisan skrip dan template. |
-| `jsconfig.json` | Membantu intellisense IDE dalam mengenali path alias `@/*` ke `./src/*`. |
-
----
-
-### 3.2. Entry Point & Komponen Utama (`src/`)
-
-#### `src/main.js`
-- **Fungsi**: Membuka instansi aplikasi Vue via `createApp(App)`.
-- Memasang plugin `i18n` untuk dukungan terjemahan multi-bahasa.
-- Melakukan *mount* ke elemen `#app`.
-
-#### `src/App.vue`
-- **Fungsi**: Komponen induk yang menggabungkan seluruh modul aplikasi:
-  1. **Latar Media**: Memeriksa apakah latar aktif berupa video (`<video>`) atau gambar animasi (`<img>`). Dilengkapi penanganan `@load` untuk memulihkan tampilan dan `@error` jika media gagal dimuat.
-  2. **Gradien Latar Fallback**: Menampilkan gradien CSS dinamis sesuai tema aktif saat media sedang dimuat atau tidak tersedia.
-  3. **Lapisan Atmosfer & Kanvas Hujan**: Mengatur elemen `<div class="ambient-atmosphere">` dan `<canvas>` untuk efek hujan.
-  4. **Komponen Anak**: Menghubungkan data preferensi ke `<AtmosphereDock>` dan status pengatur waktu ke `<TimerCard>`.
-
----
-
-### 3.3. Komponen Antarmuka (`src/components/`)
-
-#### `src/components/AtmosphereDock.vue`
-- **Fungsi**: Tombol pemicu (*dock toggle*) dan panel popover (*glassmorphism panel*) di pojok kiri atas untuk mengatur:
-  - **Bahasa**: Pengalihan cepat antara Bahasa Indonesia dan English.
-  - **Preset Latar**: Memilih tema preset (Teras Teduh, Kafe Malam, Hutan Gugur).
-  - **Unggah Media Lokal**: Masukan file media lokal (gambar/GIF/video).
-  - **Tautan Eksternal**: Masukan URL media eksternal (misal: link GIF dari web).
-  - **Efek Hujan**: Tombol switch aktif/nonaktif dan pemilihan intensitas (Gerimis, Sedang, Deras).
-
-#### `src/components/TimerCard.vue`
-- **Fungsi**: Kartu visual pengatur waktu di tengah layar:
-  - **Input Menit**: Input numerik untuk mengatur durasi (1–720 menit).
-  - **Circular SVG Progress Ring**: Cincin SVG yang menampilkan sisa waktu dengan warna gradien tema (`#themeGlow`), efek drop shadow, serta tombol geser (*knob*).
-  - **Pusat Waktu**: Menampilkan jam/menit/detik terformat (`formattedTime`), badge tambahan jam jika >60 menit, dan teks status timer.
-  - **Tombol Aksi**: Tombol Mulai (*Start*), Jeda (*Pause*), dan Reset.
-
----
-
-### 3.4. Logika Reaktif / Composables (`src/composables/`)
-
-#### `src/composables/useTimer.js`
-- Mengatur logika penghitungan waktu fokus:
-  - Variabel reaktif: `timeLeft`, `totalSeconds`, `isRunning`, `hasStarted`, `isFilling`.
-  - Animasi lingkaran: menghitung keliling (`circumference`), *dashoffset* SVG progress, dan posisi knob rotasi.
-  - Format waktu cerdas: otomatis mengubah ke format `HH:MM:SS` bila durasi melebihi 1 jam atau `MM:SS` bila di bawah 1 jam.
-  - Metode operasional: `startTimer()`, `pauseTimer()`, `resetTimer()`, `applyMinutes()`.
-
-#### `src/composables/useCircularDial.js`
-- Menangani interaksi seret (*drag & drop*) pada cincin SVG:
-  - Menghitung sudut pointer relatif terhadap titik pusat lingkaran (`Math.atan2`).
-  - Mendeteksi transisi melewati titik jam 12 (*wrap-around*) untuk mengakumulasikan durasi putaran penuh (hingga 12 putaran / 720 menit).
-  - Mengikat event listener `pointermove` dan `pointerup` secara dinamis ke window dan membersihkannya saat unmounted.
-
-#### `src/composables/useRainCanvas.js`
-- Mengelola sistem partikel cuaca hujan 2D berbasis HTML5 Canvas:
-  - Menyesuaikan ukuran kanvas secara responsif terhadap resolusi layar peramban.
-  - Membuat partikel tetesan air hujan (`drops`) dengan kedalaman (*depth*), panjang, dan kecepatan acak.
-  - Menghasilkan efek percikan dan riak gelombang air (`splashes` & ripple) saat tetesan menyentuh area bawah layar (*groundY*).
-  - Memanfaatkan `requestAnimationFrame` untuk performa render 60 FPS yang mulus serta mematikan loop saat efek dinonaktifkan.
-
-#### `src/composables/useThemePrefs.js`
-- Mengelola pengaturan tema dan preferensi pengguna:
-  - Inisialisasi preferensi dari cookie peramban saat pertama kali dibuka guna mencegah *flicker*.
-  - Menentukan URL media aktif (video atau gambar) berdasarkan preset maupun input kustom (file Blob atau URL eksternal).
-  - Menyimpan otomatis perubahan preferensi ke cookie menggunakan `watch`.
-
----
-
-### 3.5. Konstanta, Internasionalisasi, & Utilitas
-
-#### `src/constants/themes.js`
-- Menyimpan konfigurasi preset tema:
-  - `THEME_PRESETS`: Daftar tema (`breeze`, `cafe`, `autumn`) lengkap dengan path berkas `media`, gradien fallback CSS, dan kode warna aksen tombol/cincin.
-  - `RAIN_INTENSITY_CONFIG`: Parameter partikel hujan untuk masing-masing level: `gerimis`, `sedang`, dan `deras` (jumlah tetesan, kecepatan, arah angin, dan opasitas).
-  - `COOKIE_NAME`: Nama kunci penyimpanan cookie (`focus_timer_prefs_v3`).
-
-#### `src/i18n/locales.js` & `src/i18n/index.js`
-- Kamus teks terjemahan untuk antarmuka pengguna dalam dua bahasa:
-  - Bahasa Indonesia (`id`)
-  - English (`en`)
-- Mencakup teks untuk dock pengaturan, label tema, status timer, dan tombol aksi.
-
-#### `src/utils/cookie.js`
-- Berisi fungsi pembantu:
-  - `setCookie(name, value, days)`: Menyimpan data objek JSON terenkripsi ke cookie dengan parameter `SameSite=Lax`.
-  - `getCookie(name)`: Mengambil dan mem-parsing data JSON dari cookie peramban.
-
-#### `src/assets/styles/timer.css`
-- Berisi tata letak dan desain visual aplikasi:
-  - Gaya *glassmorphism* (panel kaca transparan dengan efek `backdrop-filter: blur`).
-  - Posisi absolut untuk media latar, kanvas hujan, dock pojok atas, dan kartu tengah.
-  - Animasi transisi popover, efek glow cincin waktu, dan tipografi antarmuka.
-
----
-
-## 4. Alur Kerja Data (Architecture & Data Flow)
+`src/main.js` membuat aplikasi dengan `createApp(App)`, memasang instance i18n, lalu me-mount ke `#app`. `App.vue` menjadi kompositor utama: membuat instance `useTimer()` dan `useThemePrefs()`, mengaktifkan `useRainCanvas()`, lalu menghubungkan props, `v-model`, dan event ke komponen UI. `SummaryOverlay.vue` mengelola tampilan dan integrasi API-nya sendiri; `App.vue` hanya mengirim sesi yang baru selesai.
 
 ```text
-               +----------------------------------+
-               |        Cookie Browser             |
-               |     (focus_timer_prefs_v3)       |
-               +-----------------+----------------+
-                                 | Inisialisasi & Simpan Perubahan
-                                 v
-                     +-----------------------+
-                     |    useThemePrefs()    |
-                     +---+---------------+---+
-                         |               |
-       Preset/Media/Lang |               | Efek Hujan & Intensitas
-                         v               v
-                +----------------+     +-------------------+
-                |    App.vue     |---->|   useRainCanvas   |
-                +---+--------+---+     |  (Partikel 2D)    |
-                    |        |         +-------------------+
-        State & Cmd |        | Props & Emit
-                    v        v
-    +-------------------+  +--------------------+
-    |     TimerCard     |  |   AtmosphereDock   |
-    +---------+---------+  +--------------------+
-              |
-              | Interaksi Sudut Putaran
-              v
-    +-------------------+
-    |  useCircularDial  |
-    +---------+---------+
-              | Update Menit
-              v
-    +-------------------+
-    |     useTimer      |
-    +-------------------+
+main.js ──> App.vue
+             ├── useTimer ───────────────> TimerCard
+             │                              └── useCircularDial (pointer pada SVG)
+             ├── useThemePrefs ──────────> AtmosphereDock
+             │          └── cookie.js       └── i18n locale
+             ├── useRainCanvas ──────────> canvas hujan
+             ├── MusicPlayer ────────────> public/music.*
+             └── SummaryOverlay ─────────> /api/summary ──> data/studyspace.sqlite
+             └── latar video/gambar ─────> public/backgrounds/* atau URL/file
 ```
 
----
+Komponen anak mengirim event ke `App.vue`; logika state berada terutama di composable. `TimerCard` tidak memiliki timer sendiri. `AtmosphereDock` tidak menyimpan preferensi sendiri selain status buka/tutup panel dan input URL sementara.
 
-## 5. Ringkasan Perbaikan Aset Tema Kafe (`cafe.gif`)
+## Perilaku modul
 
-Sebelumnya terjadi kendala di mana tema Kafe Malam tidak memunculkan gambar animasi GIF saat dipilih:
-1. **Masalah**: File di folder `public/` bernama `cafe.gif.gif` (terjadi akibat duplikasi ekstensi di OS Windows) dan belum berada di dalam subdirektori `backgrounds/`, sedangkan konfigurasi tema mengarah ke `/backgrounds/cafe.gif`.
-2. **Solusi**: Dibuat direktori `public/backgrounds/` dan disiapkan berkas `cafe.gif` baik di dalam `public/backgrounds/` maupun di root `public/`, serta ditambahkan penanganan `@load` pada tag `<img>` di `src/App.vue` agar tampilan langsung pulih ketika aset selesai dimuat.
+### `src/App.vue`
 
----
+- Membuat timer dengan durasi awal 25 menit dan menginisialisasi preferensi tema.
+- Menentukan fallback gradient melalui tema aktif.
+- Merender video untuk URL yang terdeteksi sebagai video; selain itu merender `<img>` dengan transisi crossfade. Jika gambar gagal, elemen disembunyikan dan error dicatat di console.
+- Memasang lapisan atmosfer dan canvas hujan. `v-show` menyembunyikan canvas saat hujan mati.
+- Menjalankan sweep cahaya 850 ms saat `selectedThemeId` berubah dan membersihkan timeout saat unmount.
+- Mengirim semua state timer ke `TimerCard`, dan semua pengaturan suasana ke `AtmosphereDock`.
 
-## 6. Desain & Fitur Responsivitas Mobile
+### `src/composables/useTimer.js` dan `TimerCard.vue`
 
-Aplikasi telah dioptimalkan secara mendalam untuk mendukung berbagai ukuran layar, khususnya perangkat seluler (*mobile devices*):
-1. **Dynamic Viewport (`100dvh`) & Safe Area Insets**:
-   - Menggunakan `100dvh` (Dynamic Viewport Height) untuk menghindari isu terpotongnya konten oleh bilah navigasi dan URL bar dinamis di iOS Safari dan Chrome Android.
-   - Mengintegrasikan variabel `env(safe-area-inset-top)` dsb. sehingga komponen tidak terhalang oleh *notch*, *Dynamic Island*, maupun gesture indicator di bagian bawah layar.
-2. **Pencegahan Auto-Zoom iOS**:
-   - Input menit dan URL diatur dengan font minimum 16px pada tampilan mobile serta konfigurasi `viewport-fit=cover`, mencegah perilaku Safari yang otomatis memperbesar halaman saat mengetik.
-   - Input durasi dilengkapi `inputmode="numeric"` dan `pattern="[0-9]*"` agar langsung membuka numeric keypad di ponsel.
-3. **Penyempurnaan Interaksi Sentuh (Touch UX)**:
-   - Penggunaan `setPointerCapture` dan penanganan `pointercancel` pada [useCircularDial.js](src/composables/useCircularDial.js) memastikan pergerakan jari saat memutar cincin waktu tidak terputus meskipun jari bergerak cepat atau sedikit keluar dari area SVG.
-   - Ukuran tombol aksi dan kontrol disesuaikan dengan target sentuh standar minimal 44px.
-4. **Dock Pengaturan & Backdrop Dismiss**:
-   - Menampilkan *backdrop overlay* saat panel pengaturan terbuka di mobile, memungkinkan pengguna menutup panel dengan sekali ketuk di luar area pengaturan.
-   - Panel pengaturan dibatasi tingginya dengan *vertical scroll* halus sehingga semua opsi tetap dapat diakses di layar pendek.
-5. **Mode Landscape & Layar Kompak**:
-   - Media query khusus untuk mode landscape ponsel (`max-height: 540px`) yang secara otomatis menyusutkan ukuran dial dan menyesuaikan margin agar tidak ada elemen yang terpotong.
-   - Skalabilitas partikel hujan pada [useRainCanvas.js](src/composables/useRainCanvas.js) proporsional terhadap luas layar ponsel untuk menjaga performa stabil 60 FPS dan menghemat konsumsi baterai.
+State timer terdiri dari `inputMinutes`, `totalSeconds`, `timeLeft`, `isRunning`, `hasStarted`, `isFilling`, dan `isFinished`. Interval berjalan tiap 1000 ms; ketika mencapai nol, timer berhenti dan status selesai ditampilkan. Interval dan timeout animasi dibersihkan ketika composable dilepas.
 
----
+Durasi dapat diubah lewat input angka, stepper ±5 menit, preset 15/25/45/60, atau dial. Dial hanya dapat dipakai saat timer tidak berjalan. Rentang composable adalah 0–720 menit; drag dial sendiri membatasi 1–720. Tombol Start nonaktif pada waktu nol. Reset mengatur durasi menjadi nol, bukan mengembalikan 25 menit. Mengubah input memicu `setTime()`, yang menerapkan input dan menghentikan sesi.
 
-## 7. Panduan Menjalankan Aplikasi
+Lingkaran memakai SVG berpusat di `(124,124)`, radius 98. Saat mode pengaturan, cincin merepresentasikan siklus menit dalam 60 menit; badge menunjukkan jumlah jam tambahan. Setelah sesi dimulai, cincin merepresentasikan sisa waktu relatif terhadap total durasi. Waktu ditampilkan `MM:SS` atau `HH:MM:SS` bila ada jam.
 
-```bash
-# 1. Memasang dependensi
-npm install
+### `src/composables/useCircularDial.js`
 
-# 2. Menjalankan server pengembangan lokal (hot-reload)
-npm run dev
+Mengubah posisi pointer menjadi sudut terhadap pusat SVG dengan `atan2`, mengakumulasi perubahan sudut agar melewati pukul 12 dapat menambah satu putaran 60 menit, lalu mengirim menit ke callback. Total dibatasi 1–720. Event `pointermove`, `pointerup`, dan `pointercancel` dipasang pada `window`; pointer capture dicoba pada target dan listener/timeout dibersihkan saat selesai/unmount. `isRewinding` hanya mengendalikan animasi visual ketika melewati batas putaran.
 
-# 3. Melakukan build produksi
-npm run build
+### `src/composables/useThemePrefs.js`
 
-# 4. Meninjau hasil build lokal
-npm run preview
+Saat dibuat, composable membaca cookie `focus_timer_prefs_v3`; preferensi bahasa juga diinisialisasi oleh `src/i18n/index.js` sebelum mount. Tema default `breeze`, hujan default mati, intensitas default `sedang`. URL preset diselesaikan terhadap `import.meta.env.BASE_URL`; URL `http(s)`, `blob:` dan `data:` dipakai langsung. Akhiran `.mp4`, `.webm`, atau `.ogg` diperlakukan sebagai video.
 
-# 5. Menjalankan pemeriksaan kode (linting)
-npm run lint
-```
+Unggah file membuat object URL dan mengklasifikasikan file video berdasarkan MIME `video/*`; URL object lama dicabut saat diganti dan URL terakhir dicabut saat unmount. URL yang dimasukkan pengguna diklasifikasikan sebagai video hanya dari ekstensi tersebut (query string diperbolehkan). Cookie berlaku 30 hari dan menyimpan locale, tema, URL/type custom, status hujan, dan intensitas. Object URL `blob:` tidak bisa dipulihkan lintas sesi, sehingga watcher sengaja menyimpan tema `breeze` dan mengosongkan media blob pada cookie. Artinya file unggahan bersifat sementara dan perlu dipilih ulang setelah reload.
+
+### Tema dan hujan
+
+`src/constants/themes.js` mendefinisikan tema `breeze`, `cafe`, dan `autumn`: path GIF publik, fallback gradient, dan tiga warna aksen. Konfigurasi hujan `gerimis`, `sedang`, `deras` menentukan jumlah dasar tetesan, kecepatan, angin, dan opacity.
+
+`useRainCanvas.js` menggambar tetesan, percikan, dan riak dengan Canvas 2D dan `requestAnimationFrame`. Jumlah tetesan disesuaikan berdasarkan luas layar (faktor 0.45–1.2 terhadap 1280×720). Resize mengubah dimensi canvas dan menyinkronkan jumlah tetes. Saat dimatikan/unmount, frame dibatalkan, array partikel dibuang, dan canvas dibersihkan. Efek hanya visual; tidak menggunakan dependensi `raindrop-fx` pada kode yang ditemukan.
+
+### Komponen UI lainnya
+
+- `AtmosphereDock.vue`: panel pengaturan dengan pilihan id/en, preset, input file (`image/*`, MP4, WebM), URL media, toggle hujan, dan tiga intensitas. Komponen memancarkan event; penulisan preferensi dilakukan parent/composable. Tidak ada validasi URL jaringan atau pesan error media yang terlihat di panel.
+- `MusicPlayer.vue`: elemen audio loop dengan volume awal 0.65 dan pemilih musik. Hover 1,2 detik pada pointer non-touch atau tekan-tahan 650 ms pada touch membuka panel. Dua slot bawaan menunjuk `/music.mp3` dan `/music.wav`; kedua file yang ada sekarang memiliki hash identik, sehingga slot kedua masih berisi lagu yang sama sampai aset WAV diganti dengan rekaman berbeda. Tombol ketiga, berukuran sama, membuka kontrol impor file audio atau URL. File lokal memakai object URL dan tidak persisten; URL/berkas yang dipilih hanya hidup selama komponen aktif. Pilihan memulai lagu langsung, URL object dibersihkan saat diganti/unmount, dan kegagalan playback ditangani lewat event audio.
+- `TimerCard.vue`: presentasi timer, kontrol durasi dan tombol Start/Pause/Reset. Terjemahan melalui `useI18n`; beberapa aria-label stepper saat ini ditulis langsung dalam bahasa Indonesia.
+
+### Internacionalisasi dan cookie
+
+`src/i18n/locales.js` memuat kamus UI Bahasa Indonesia (`id`) dan English (`en`). `src/i18n/index.js` menggunakan Composition API (`legacy: false`) serta fallback ke `id`. `src/utils/cookie.js` menyimpan JSON yang di-URI-encode dalam cookie path `/`, `SameSite=Lax`, expiry default 30 hari; data tidak dienkripsi. Cookie tidak diberi atribut `Secure` secara eksplisit.
+
+### Styling dan aset
+
+`timer.css` memuat layout full-screen, safe-area CSS variables, backdrop blur, animasi, kontrol timer/music, dan breakpoint desktop, mobile (≤640px), layar sangat sempit (≤360px), serta landscape pendek (≤540px). `index.html` memakai `viewport-fit=cover`, mematikan zoom pengguna pada viewport, dan menetapkan judul `StudySpace - Focus Timer`. Preset GIF dan audio berada di `public/` sehingga diakses dari URL root sesuai konfigurasi base Vite.
+
+## Konfigurasi dan dependensi penting
+
+- `vite.config.js`: plugin Vue dan Tailwind; alias `@` menunjuk `src`. Konfigurasi tidak mendefinisikan `base` khusus.
+- `server/index.js`: server Node.js menyediakan API untuk mencatat sesi timer yang selesai dan membaca ringkasan per bulan. Data disimpan di `data/studyspace.sqlite` melalui `better-sqlite3`.
+- `SummaryOverlay.vue`: tombol Summary, popup akhir sesi, skor, kalender bulanan, dan integrasi API untuk menyimpan sesi selesai serta memuat ringkasan.
+- `package.json`: `npm run dev` menjalankan Vite dan server API lokal bersamaan; `npm start` menyajikan build produksi dan API.
+- `eslint.config.js`, `.oxlintrc.json`, `.prettierrc.json`: konfigurasi kualitas kode. `jsconfig.json` mendukung alias editor.
+- `package-lock.json`: kunci versi npm; sesuaikan bersama `package.json` ketika dependensi berubah.
+
+## Panduan perubahan untuk AI/kontributor
+
+1. Baca berkas implementasi terkait sebelum mengubah perilaku; dokumen ini adalah peta, bukan pengganti source.
+2. Pertahankan pola Vue Composition API dan aliran event/props yang ada. Letakkan logika bersama pada composable dan konfigurasi statis pada `constants/`.
+3. Saat menambah teks UI, tambahkan terjemahan untuk `id` dan `en` di `src/i18n/locales.js`.
+4. Saat menambah preset, sinkronkan `THEME_PRESETS`, aset `public/backgrounds/`, label locale, dan perilaku tampilan.
+5. Preferensi persisten harus memperhitungkan kompatibilitas cookie dan sifat object URL yang hanya berlaku pada sesi browser saat ini.
+6. Perbarui README/dokumen ini jika nama file, skrip, dependensi, alur state, fitur, atau batasan berubah. Hindari mencatat perilaku sebagai fakta jika belum ditemukan di kode.
+7. Tidak ada test script yang terkonfigurasi. Jangan menambah klaim hasil test ke dokumentasi tanpa benar-benar menjalankannya.
+

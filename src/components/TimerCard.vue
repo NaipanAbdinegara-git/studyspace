@@ -8,6 +8,7 @@ const props = defineProps({
   timeLeft: Number,
   isRunning: Boolean,
   hasStarted: Boolean,
+  isFinished: Boolean,
   isFilling: Boolean,
   center: Number,
   radius: Number,
@@ -147,6 +148,7 @@ const selectPreset = (minutes) => {
           class="ring-progress"
           :class="{
             'ring-ending': isEnding,
+            'ring-finished': isFinished,
             'ring-running': hasStarted && !isEnding,
             'is-filling': isFilling,
             'is-counting': hasStarted && !isFilling && !isDragging,
@@ -154,7 +156,7 @@ const selectPreset = (minutes) => {
             'no-transition': isDragging && !isRewinding,
           }"
           :style="
-            hasStarted && !isEnding
+            hasStarted && !isEnding && !isFinished
               ? { filter: `drop-shadow(0 0 12px ${theme.accentMid}66)` }
               : undefined
           "
@@ -169,7 +171,7 @@ const selectPreset = (minutes) => {
 
         <!-- Knob Geser (hilang saat timer aktif berjalan) -->
         <circle
-          v-if="!hasStarted && !isRunning"
+          v-if="!hasStarted || isFinished"
           class="dial-knob"
           :class="{ 'is-rewinding': isRewinding, 'no-transition': isDragging && !isRewinding }"
           :cx="knobPosition.x"
@@ -201,7 +203,7 @@ const selectPreset = (minutes) => {
       <button class="btn-pause" :disabled="!isRunning" @click="emit('pause')">
         {{ t('timer.pause') }}
       </button>
-      <button class="btn-reset" @click="emit('reset')">
+      <button class="btn-reset" :class="{ 'is-session-active': hasStarted }" @click="emit('reset')">
         {{ t('timer.reset') }}
       </button>
     </div>

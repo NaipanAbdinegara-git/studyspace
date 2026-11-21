@@ -1,86 +1,367 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 const { t } = useI18n();
 const audioRef = ref(null);
+const ytIframeRef = ref(null);
+const fileInputRef = ref(null);
+
 const isPlaying = ref(false);
+const isPickerOpen = ref(false);
+const isImportOpen = ref(false);
+const isExtracting = ref(false);
+const importError = ref('');
+const customUrl = ref('');
+const customTrack = ref(null); // { name, src, type: 'audio' | 'youtube', videoId? }
+const selectedTrackId = ref('ambient-1');
+const longPressTriggered = ref(false);
+
+let hoverTimer = null;
+let pressTimer = null;
+let closeTimer = null;
+let customObjectUrl = null;
+
+const tracks = computed(() => [
+  { id: 'ambient-1', label: t('music.trackOne'), src: '/music.mp3', type: 'audio' },
+  { id: 'ambient-2', label: t('music.trackTwo'), src: '/music.wav', type: 'audio' },
+  ...(customTrack.value
+    ? [{ id: 'custom', label: customTrack.value.name, ...customTrack.value }]
+    : []),
+]);
+
+const selectedTrack = computed(
+  () => tracks.value.find((track) => track.id === selectedTrackId.value) || tracks.value[0]
+);
+
+const isYouTubeTrack = computed(() => selectedTrack.value?.type === 'youtube');
+
+const ytEmbedUrl = computed(() => {
+  if (!isYouTubeTrack.value || !selectedTrack.value.videoId) return '';
+  const id = selectedTrack.value.videoId;
+  return `https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&controls=0`;
+});
+
+// Ekstrak 11 karakter Video ID dari berbagai format URL YouTube
+const extractYouTubeId = (url) => {
+  const match = url.match(
+    /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+};
+
+// Kirim perintah play/pause/volume ke YouTube IFrame tanpa library tambahan
+const sendYtCommand = (func, args = []) => {
+  ytIframeRef.value?.contentWindow?.postMessage(
+    JSON.stringify({ event: 'command', func, args }),
+    '*'
+  );
+};
+
+const onYtIframeLoad = () => {
+  sendYtCommand('setVolume', [65]);
+  if (isPlaying.value) sendYtCommand('playVideo');
+};
 
 const togglePlay = async () => {
-  if (!audioRef.value) return;
+  if (longPressTriggered.value) {
+    longPressTriggered.value = false;
+    return;
+  }
+
+  if (isYouTubeTrack.value) {
+    if (isPlaying.value) {
+      sendYtCommand('pauseVideo');
+      isPlaying.value = false;
+    } else {
+      sendYtCommand('playVideo');
+      isPlaying.value = true;
+    }
+    return;
+  }
+
+  const audio = audioRef.value;
+  if (!audio) return;
 
   if (isPlaying.value) {
-    audioRef.value.pause();
+    audio.pause();
+    return;
+  }
+
+  try {
+    await audio.play();
+  } catch (err) {
+    console.warn('Gagal memutar audio:', err);
     isPlaying.value = false;
-  } else {
-    try {
-      await audioRef.value.play();
-      isPlaying.value = true;
-    } catch (err) {
-      console.warn('Gagal memutar audio:', err);
-      isPlaying.value = false;
-    }
   }
 };
 
-const onAudioEnded = () => {
-  isPlaying.value = false;
+const selectTrack = async (trackId) => {
+  // Hentikan pemutar sebelumnya
+  audioRef.value?.pause();
+  sendYtCommand('pauseVideo');
+
+  selectedTrackId.value = trackId;
+  isPickerOpen.value = false;
+  isImportOpen.value = false;
+  importError.value = '';
+
+  await nextTick();
+
+  if (selectedTrack.value.type === 'youtube') {
+    isPlaying.value = true;
+    return;
+  }
+
+  const audio = audioRef.value;
+  if (!audio) return;
+  audio.load();
+  try {
+    await audio.play();
+  } catch (err) {
+    console.warn('Gagal memutar audio:', err);
+    isPlaying.value = false;
+  }
 };
 
-const onAudioError = (e) => {
-  console.warn('Audio error:', e);
-  isPlaying.value = false;
+const onFileChange = (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
+  customObjectUrl = URL.createObjectURL(file);
+  customTrack.value = { name: file.name, src: customObjectUrl, type: 'audio' };
+  selectTrack('custom');
+  event.target.value = '';
+};
+
+const applyCustomUrl = async () => {
+  const url = customUrl.value.trim();
+  if (!url || isExtracting.value) return;
+
+  importError.value = '';
+  if (customObjectUrl) {
+    URL.revokeObjectURL(customObjectUrl);
+    customObjectUrl = null;
+  }
+
+  // 1. Cek apakah link YouTube
+  const videoId = extractYouTubeId(url);
+  if (videoId) {
+    isExtracting.value = true;
+    try {
+      let title = 'YouTube Audio';
+      const res = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.title) title = data.title;
+      }
+      customTrack.value = { name: title, videoId, type: 'youtube' };
+      await selectTrack('custom');
+      customUrl.value = '';
+    } catch {
+      // Tetap putar meski gagal ambil judul
+      customTrack.value = { name: 'YouTube Audio', videoId, type: 'youtube' };
+      await selectTrack('custom');
+      customUrl.value = '';
+    } finally {
+      isExtracting.value = false;
+    }
+    return;
+  }
+
+  // 2. Link direct audio / stream radio (.mp3, .aac, Icecast, dll)
+  customTrack.value = {
+    name: url.split('/').pop()?.split(/[?#]/)[0] || t('music.customTrack'),
+    src: url,
+    type: 'audio',
+  };
+  await selectTrack('custom');
+  customUrl.value = '';
+};
+
+// --- Interaksi Hover, Long Press, & Outside Click (tetap sama) ---
+const openPicker = () => {
+  isPickerOpen.value = true;
+  isImportOpen.value = false;
+  importError.value = '';
+};
+
+const schedulePickerClose = () => {
+  if (isExtracting.value) return;
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => {
+    isPickerOpen.value = false;
+    isImportOpen.value = false;
+  }, 220);
+};
+
+const onPointerEnter = (e) => {
+  if (e.pointerType === 'touch') return;
+  clearTimeout(closeTimer);
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(openPicker, 1200);
+};
+
+const onPointerLeave = (e) => {
+  if (e.pointerType === 'touch') return;
+  clearTimeout(hoverTimer);
+  schedulePickerClose();
+};
+
+const onPressStart = (e) => {
+  if (e.pointerType !== 'touch') return;
+  longPressTriggered.value = false;
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(() => {
+    longPressTriggered.value = true;
+    openPicker();
+  }, 2000);
+};
+
+const onPressEnd = () => clearTimeout(pressTimer);
+
+const onDocumentPointerDown = (e) => {
+  if (!e.target.closest('.top-right-music') && !isExtracting.value) {
+    isPickerOpen.value = false;
+    isImportOpen.value = false;
+  }
+};
+
+const onKeydown = (e) => {
+  if (e.key === 'Escape' && !isExtracting.value) {
+    isPickerOpen.value = false;
+    isImportOpen.value = false;
+  }
 };
 
 onMounted(() => {
-  if (audioRef.value) {
-    audioRef.value.volume = 0.65;
-  }
+  if (audioRef.value) audioRef.value.volume = 0.65;
+  document.addEventListener('pointerdown', onDocumentPointerDown);
+  document.addEventListener('keydown', onKeydown);
+});
+
+onUnmounted(() => {
+  clearTimeout(hoverTimer);
+  clearTimeout(pressTimer);
+  clearTimeout(closeTimer);
+  document.removeEventListener('pointerdown', onDocumentPointerDown);
+  document.removeEventListener('keydown', onKeydown);
+  if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
 });
 </script>
 
 <template>
-  <div class="top-right-music">
+  <div class="top-right-music" @pointerenter="onPointerEnter" @pointerleave="onPointerLeave">
+    <!-- Pemutar Audio Lokal / Direct URL -->
     <audio
+      v-show="false"
       ref="audioRef"
+      :src="!isYouTubeTrack ? selectedTrack.src : undefined"
       loop
-      preload="auto"
+      preload="none"
       @play="isPlaying = true"
       @pause="isPlaying = false"
-      @ended="onAudioEnded"
-      @error="onAudioError"
-    >
-      <source src="/music.mp3" type="audio/mpeg" />
-      <source src="/music.wav" type="audio/wav" />
-    </audio>
+      @ended="isPlaying = false"
+      @error="isPlaying = false"
+    ></audio>
 
+    <!-- Pemutar YouTube Tersembunyi (100% Client-Side) -->
+    <iframe
+      v-if="isYouTubeTrack"
+      ref="ytIframeRef"
+      :src="ytEmbedUrl"
+      allow="autoplay; encrypted-media"
+      tabindex="-1"
+      aria-hidden="true"
+      style="position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0;"
+      @load="onYtIframeLoad"
+    ></iframe>
+
+    <!-- Tombol & Picker tetap sama persis seperti punyamu -->
     <button
       type="button"
       class="music-btn"
-      :class="{ 'is-playing': isPlaying }"
+      :class="{ 'is-playing': isPlaying, 'is-picker-open': isPickerOpen }"
       :aria-label="isPlaying ? t('music.paused') : t('music.playing')"
+      :aria-expanded="isPickerOpen"
+      aria-haspopup="dialog"
+      @pointerdown="onPressStart"
+      @pointerup="onPressEnd"
+      @pointercancel="onPressEnd"
+      @pointerleave="onPressEnd"
       @click="togglePlay"
     >
-      <!-- Equalizer Wave Bars Animasi saat Musik Sedang Berputar -->
       <span v-if="isPlaying" class="eq-bars" aria-hidden="true">
-        <span class="bar bar-1"></span>
-        <span class="bar bar-2"></span>
-        <span class="bar bar-3"></span>
+        <span class="bar bar-1"></span><span class="bar bar-2"></span><span class="bar bar-3"></span>
       </span>
-
-      <!-- Icon Play saat Musik Mati / Dijeda -->
-      <svg
-        v-else
-        class="music-icon"
-        width="13"
-        height="13"
-        viewBox="0 0 24 24"
-        fill="currentColor"
-      >
+      <svg v-else class="music-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <polygon points="5 3 19 12 5 21 5 3" />
       </svg>
-
-      <span class="music-label">{{ isPlaying ? (t('music.playing') || 'Diputar') : (t('music.button') || 'Musik') }}</span>
+      <span class="music-label">{{ isPlaying ? t('music.playing') : t('music.button') }}</span>
+      <span class="music-selected-track">{{ selectedTrack.label }}</span>
     </button>
+
+    <Transition name="music-picker">
+      <section v-if="isPickerOpen" class="music-picker" role="dialog" :aria-label="t('music.chooseTrack')">
+        <div class="music-picker-heading">
+          <span>{{ t('music.chooseTrack') }}</span>
+        </div>
+
+        <div class="music-track-options">
+          <button
+            v-for="track in tracks"
+            :key="track.id"
+            type="button"
+            class="music-track-option"
+            :class="{ active: selectedTrackId === track.id }"
+            @click="selectTrack(track.id)"
+          >
+            <span class="track-option-icon" aria-hidden="true">{{ selectedTrackId === track.id && isPlaying ? '♫' : '♪' }}</span>
+            <span class="track-option-name">{{ track.label }}</span>
+            <span v-if="selectedTrackId === track.id" class="track-option-check" aria-hidden="true">✓</span>
+          </button>
+
+          <button
+            type="button"
+            class="music-track-option import-option"
+            :class="{ active: isImportOpen }"
+            @click="isImportOpen = !isImportOpen"
+          >
+            <span class="track-option-icon" aria-hidden="true">＋</span>
+            <span class="track-option-name">{{ t('music.importShort') }}</span>
+          </button>
+        </div>
+
+        <Transition name="music-import">
+          <div v-if="isImportOpen" class="music-import-panel">
+            <input
+              ref="fileInputRef"
+              class="music-file-input"
+              type="file"
+              accept="audio/*"
+              @change="onFileChange"
+            />
+            <button type="button" class="music-import-file" :disabled="isExtracting" @click="fileInputRef?.click()">
+              {{ t('music.chooseFile') }}
+            </button>
+            <form class="music-url-form" @submit.prevent="applyCustomUrl">
+              <input
+                v-model="customUrl"
+                type="url"
+                :disabled="isExtracting"
+                :placeholder="t('music.urlPlaceholder')"
+                :aria-label="t('music.urlPlaceholder')"
+              />
+              <button type="submit" :disabled="!customUrl.trim() || isExtracting">
+                {{ isExtracting ? '...' : t('music.addUrl') }}
+              </button>
+            </form>
+            <p v-if="importError" class="music-import-error">{{ importError }}</p>
+          </div>
+        </Transition>
+      </section>
+    </Transition>
   </div>
 </template>
