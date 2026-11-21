@@ -1,28 +1,28 @@
 # StudySpace
 
-StudySpace adalah aplikasi fokus berbasis web: atur timer hingga 12 jam, pilih suasana WebM, nyalakan hujan, dan putar musik latar. Antarmuka menggunakan Vue 3 dan Vite, dengan bahasa Indonesia dan English.
+StudySpace is a web-based focus application: set a timer for up to 12 hours, choose a WebM ambiance, turn on rain effects, and play background music. The interface is built with Vue 3 and Vite, supporting both Indonesian and English.
 
-## Fitur
+## Features
 
-- Timer fokus dengan preset 15, 25, 45, 60 menit, input durasi, stepper, dan dial melingkar. Batas maksimum 720 menit.
-- Preset latar WebM teroptimasi untuk Teras Teduh, Kafe Malam, dan Hutan Gugur, ditambah unggah gambar/GIF/video atau URL media. Hujan canvas tetap menjadi efek terpisah.
-- Efek hujan canvas dengan pilihan gerimis, sedang, dan deras.
-- Musik loop dengan kontrol putar/jeda. Hover sekitar 1,2 detik atau tekan-tahan di ponsel untuk membuka pemilih dua slot musik bawaan, plus impor file atau URL.
-- Preferensi bahasa, tema, dan hujan disimpan di cookie browser selama 30 hari. Ringkasan sesi disimpan di `localStorage` browser, sehingga datanya terpisah untuk setiap browser/perangkat. File yang diunggah memakai object URL sementara dan perlu dipilih ulang setelah reload.
-- Layout responsif untuk desktop dan perangkat mobile.
+- Focus timer with 15, 25, 45, and 60-minute presets, duration input, stepper controls, and a circular dial. Maximum limit of 720 minutes.
+- Optimized WebM background presets for Shaded Terrace, Night Cafe, and Autumn Forest, plus custom image/GIF/video uploads or media URLs. Canvas rain remains a separate overlay effect.
+- Canvas rain effect with drizzle, moderate, and heavy intensity options.
+- Looping background music with play/pause controls. Hover for about 1.2 seconds or press and hold on mobile to open the two-slot built-in music selector, plus local file or URL import.
+- Language, theme, and rain preferences are stored in browser cookies for 30 days. Session summaries are saved in browser `localStorage`, keeping data separate per browser/device. Uploaded files use temporary object URLs and must be reselected after a page reload.
+- Responsive layout for desktop and mobile devices.
 
-## Menjalankan secara lokal
+## Running Locally
 
-Node.js yang disyaratkan: `^22.18.0 || >=24.12.0`.
+Required Node.js version: `^22.18.0 || >=24.12.0`.
 
 ```sh
 npm install
 npm run dev
 ```
 
-Mode pengembangan menjalankan Vite dan server Node lokal bersamaan. Server membaca riwayat SQLite lama hanya untuk migrasi satu kali ke `localStorage` di browser yang sama. Untuk penggunaan setelah build, jalankan `npm run build` lalu `npm start`; server lokal menyajikan aplikasi di port 3000 (atau nilai `PORT`).
+Development mode runs Vite and the local Node server concurrently. The server reads legacy SQLite history solely for a one-time migration to `localStorage` in the same browser. For production usage after building, run `npm run build` followed by `npm start`; the local server serves the app on port 3000 (or the value of `PORT`).
 
-Perintah lain:
+Other commands:
 
 ```sh
 npm run build
@@ -31,18 +31,17 @@ npm run lint
 npm run format
 ```
 
-Perhatian: `npm run lint` menjalankan Oxlint dan ESLint dengan opsi `--fix`, sehingga dapat mengubah berkas. Belum ada skrip test pada `package.json`.
+Note: `npm run lint` runs Oxlint and ESLint with the `--fix` flag, which may modify files directly. There is currently no test script configured in `package.json`.
 
-## Struktur penting
+## Key Project Structure
 
-- `src/App.vue`: menghubungkan timer, preferensi tema, hujan, pemutar musik, dan komponen UI.
-- `src/components/`: kartu timer, dock pengaturan, pemutar musik, dan ringkasan sesi.
-- `src/composables/`: logika timer, dial pointer, preferensi/cookie, dan animasi hujan.
-- `server/index.js`: server aplikasi dan endpoint lokal read-only untuk migrasi ringkasan SQLite lama.
-- `src/constants/themes.js`: preset tema dan tingkat intensitas hujan.
-- `src/i18n/`: kamus Bahasa Indonesia dan English.
-- `src/assets/styles/timer.css`: styling utama.
-- `public/backgrounds/` dan `public/music.*`: aset latar dan audio.
+- `src/App.vue`: connects the timer, theme preferences, rain effect, music player, and UI components.
+- `src/components/`: timer card, settings dock, music player, and session summary.
+- `src/composables/`: timer logic, pointer dial, preferences/cookies, and rain animation.
+- `server/index.js`: application server and read-only local endpoint for migrating legacy SQLite summaries.
+- `src/constants/themes.js`: theme presets and rain intensity levels.
+- `src/i18n/`: Indonesian and English localization dictionaries.
+- `src/assets/styles/timer.css`: main stylesheet.
+- `public/backgrounds/` and `public/music.*`: background and audio assets.
 
-Lihat [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) untuk peta arsitektur, perilaku modul, batasan penyimpanan, dan panduan kontribusi yang lebih lengkap.
-
+See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for a more complete architecture map, module behavior, storage limitations, and contribution guidelines.
