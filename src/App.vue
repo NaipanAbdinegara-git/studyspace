@@ -12,6 +12,7 @@ import SummaryOverlay from './components/SummaryOverlay.vue';
 const canvasRef = ref(null);
 const timer = useTimer(25);
 const completedSession = ref(null);
+const isSummaryOpen = ref(false);
 const prefs = useThemePrefs();
 useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
 
@@ -104,34 +105,40 @@ onUnmounted(() => {
 
     <!-- Kontrol pojok kanan atas -->
     <div class="top-right-controls">
-      <SummaryOverlay :completed-session="completedSession" />
+      <SummaryOverlay
+        :completed-session="completedSession"
+        @open-change="isSummaryOpen = $event"
+      />
       <MusicPlayer />
     </div>
 
     <!-- Kartu Timer Utama -->
-    <TimerCard
-      v-model="timer.inputMinutes.value"
-      :time-left="timer.timeLeft.value"
-      :is-running="timer.isRunning.value"
-      :has-started="timer.hasStarted.value"
-      :is-finished="timer.isFinished.value"
-      :is-filling="timer.isFilling.value"
-      :center="timer.center"
-      :radius="timer.radius"
-      :circumference="timer.circumference"
-      :stroke-dashoffset="timer.strokeDashoffset.value"
-      :knob-position="timer.knobPosition.value"
-      :extra-hours-count="timer.extraHoursCount.value"
-      :formatted-time="timer.formattedTime.value"
-      :is-ending="timer.isEnding.value"
-      :status-key="timer.statusKey.value"
-      :theme="prefs.currentTheme.value"
-      @change-time="timer.setTime"
-      @dial-minutes="timer.applyMinutes"
-      @start="timer.startTimer"
-      @pause="timer.pauseTimer"
-      @reset="timer.resetTimer"
-    />
+    <Transition name="card-swap">
+      <TimerCard
+        v-show="!isSummaryOpen"
+        v-model="timer.inputMinutes.value"
+        :time-left="timer.timeLeft.value"
+        :is-running="timer.isRunning.value"
+        :has-started="timer.hasStarted.value"
+        :is-finished="timer.isFinished.value"
+        :is-filling="timer.isFilling.value"
+        :center="timer.center"
+        :radius="timer.radius"
+        :circumference="timer.circumference"
+        :stroke-dashoffset="timer.strokeDashoffset.value"
+        :knob-position="timer.knobPosition.value"
+        :extra-hours-count="timer.extraHoursCount.value"
+        :formatted-time="timer.formattedTime.value"
+        :is-ending="timer.isEnding.value"
+        :status-key="timer.statusKey.value"
+        :theme="prefs.currentTheme.value"
+        @change-time="timer.setTime"
+        @dial-minutes="timer.applyMinutes"
+        @start="timer.startTimer"
+        @pause="timer.pauseTimer"
+        @reset="timer.resetTimer"
+      />
+    </Transition>
 
   </div>
 </template>

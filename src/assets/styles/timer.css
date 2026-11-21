@@ -453,6 +453,21 @@ body {
   transition: transform 0.25s ease, padding 0.25s ease;
 }
 
+/* Transisi keluar/masuk TimerCard saat bertukar dengan Summary */
+.card-swap-enter-active {
+  transition: opacity 0.32s var(--ease-smooth) 0.08s, transform 0.36s var(--ease-smooth) 0.08s;
+}
+
+.card-swap-leave-active {
+  transition: opacity 0.18s ease-in, transform 0.18s ease-in;
+}
+
+.card-swap-enter-from,
+.card-swap-leave-to {
+  opacity: 0;
+  transform: scale(0.96) translateY(6px);
+}
+
 /* Kontrol Durasi */
 .duration-control-wrapper {
   display: flex;
@@ -530,6 +545,7 @@ body {
   font-weight: 700;
   outline: none;
   font-variant-numeric: tabular-nums;
+  appearance: textfield;
   -moz-appearance: textfield;
 }
 
@@ -1238,7 +1254,8 @@ body {
   font-weight: 500;
 }
 
-.top-right-controls .summary-fab:hover {
+.top-right-controls .summary-fab:hover,
+.top-right-controls .summary-fab.active {
   border-color: rgba(255, 255, 255, 0.36);
   background: rgba(28, 34, 42, 0.78);
 }
@@ -1258,13 +1275,12 @@ body {
 .summary-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 10;
   display: grid;
   place-items: center;
   padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1rem, var(--safe-bottom)) max(1rem, var(--safe-left));
-  background: rgba(8, 12, 14, 0.45);
-  backdrop-filter: blur(6px) saturate(125%);
-  -webkit-backdrop-filter: blur(6px) saturate(125%);
+  background: transparent;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 .summary-dialog {
@@ -1844,6 +1860,8 @@ body {
 
 /* Preferensi Pengurangan Gerakan (Aksesibilitas) */
 @media (prefers-reduced-motion: reduce) {
+  .card-swap-enter-active,
+  .card-swap-leave-active,
   .summary-fab,
   .summary-close,
   .summary-actions button,

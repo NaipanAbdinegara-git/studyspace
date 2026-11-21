@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 const props = defineProps({
   completedSession: { type: Object, default: null },
 });
+const emit = defineEmits(['open-change']);
 const { t, locale } = useI18n();
 
 const summaryVisible = ref(false);
@@ -53,7 +54,6 @@ const storageReady = (async () => {
       return;
     }
 
-    // Import the old server-side history once when this browser has no local copy yet.
     const isLocalApp = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
     if (!isLocalApp) return;
     try {
@@ -68,15 +68,25 @@ const storageReady = (async () => {
   }
 })();
 
-const openSummary = () => { summaryVisible.value = true; };
+const toggleSummary = () => {
+  if (completionVisible.value) {
+    dismissedSessionId.value = props.completedSession?.id;
+    summaryVisible.value = true;
+    return;
+  }
+  summaryVisible.value = !summaryVisible.value;
+};
+
 const viewSummary = () => {
   summaryVisible.value = true;
   dismissedSessionId.value = props.completedSession?.id;
 };
+
 const close = () => {
   if (completionVisible.value) dismissedSessionId.value = props.completedSession?.id;
   summaryVisible.value = false;
 };
+
 const shiftMonth = (delta) => {
   const [year, month] = summaryMonth.value.split('-').map(Number);
   const next = new Date(year, month - 1 + delta, 1);
@@ -99,19 +109,29 @@ watch(() => props.completedSession, async (session) => {
     localStorage.setItem(storageKey, JSON.stringify(dailySessions.value));
   } catch { summaryError.value = true; }
 });
+
 watch(isOpen, (visible) => {
+  emit('open-change', visible);
   if (visible) document.addEventListener('keydown', onKeydown);
   else document.removeEventListener('keydown', onKeydown);
-});
+}, { immediate: true });
+
 onUnmounted(() => document.removeEventListener('keydown', onKeydown));
 </script>
 
 <template>
-  <button class="summary-fab" type="button" @click="openSummary">
+  <button
+    class="summary-fab"
+    :class="{ active: isOpen }"
+    type="button"
+    :aria-expanded="isOpen"
+    @click="toggleSummary"
+  >
     <span class="summary-indicator" aria-hidden="true"></span>{{ t('summary.button') }}
   </button>
 
-  <Transition name="summary-overlay">
+  <Teleport to="body">
+    <Transition name="summary-overlay">
       <div v-if="isOpen" class="summary-backdrop" @click.self="close">
         <section class="summary-dialog" role="dialog" aria-modal="true" :aria-label="t(mode === 'finished' ? 'summary.finishedTitle' : 'summary.title')">
           <button class="summary-close" type="button" :aria-label="t('summary.close')" @click="close">×</button>
@@ -147,5 +167,6 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
           </template>
         </section>
       </div>
-  </Transition>
+    </Transition>
+  </Teleport>
 </template>
