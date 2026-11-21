@@ -44,4 +44,4 @@ Note: `npm run lint` runs Oxlint and ESLint with the `--fix` flag, which may mod
 - `src/assets/styles/timer.css`: main stylesheet.
 - `public/backgrounds/` and `public/music.*`: background and audio assets.
 
-See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for a more complete architecture map, module behavior, storage limitations, and contribution guidelines.
+See [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) for a more complete architecture map, module behavior, storage limitations, and contribution guidelines.  
