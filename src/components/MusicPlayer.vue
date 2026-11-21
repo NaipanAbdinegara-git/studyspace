@@ -13,9 +13,10 @@ const isImportOpen = ref(false);
 const isExtracting = ref(false);
 const importError = ref('');
 const customUrl = ref('');
-const customTrack = ref(null); // { name, src, type: 'audio' | 'youtube', videoId? }
+const customTrack = ref(null);
 const selectedTrackId = ref('ambient-1');
 const longPressTriggered = ref(false);
+const isPressing = ref(false);
 
 let hoverTimer = null;
 let pressTimer = null;
@@ -39,10 +40,9 @@ const isYouTubeTrack = computed(() => selectedTrack.value?.type === 'youtube');
 const ytEmbedUrl = computed(() => {
   if (!isYouTubeTrack.value || !selectedTrack.value.videoId) return '';
   const id = selectedTrack.value.videoId;
-  return `https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&controls=0`;
+  return `https://www.youtube.com/embed/${id}?autoplay=1&loop=1&playlist=${id}&enablejsapi=1&controls=0&playsinline=1`;
 });
 
-// Ekstrak 11 karakter Video ID dari berbagai format URL YouTube
 const extractYouTubeId = (url) => {
   const match = url.match(
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
@@ -50,7 +50,6 @@ const extractYouTubeId = (url) => {
   return match ? match[1] : null;
 };
 
-// Kirim perintah play/pause/volume ke YouTube IFrame tanpa library tambahan
 const sendYtCommand = (func, args = []) => {
   ytIframeRef.value?.contentWindow?.postMessage(
     JSON.stringify({ event: 'command', func, args }),
@@ -96,8 +95,16 @@ const togglePlay = async () => {
   }
 };
 
+const togglePicker = () => {
+  if (isPickerOpen.value) {
+    isPickerOpen.value = false;
+    isImportOpen.value = false;
+  } else {
+    openPicker();
+  }
+};
+
 const selectTrack = async (trackId) => {
-  // Hentikan pemutar sebelumnya
   audioRef.value?.pause();
   sendYtCommand('pauseVideo');
 
@@ -144,7 +151,6 @@ const applyCustomUrl = async () => {
     customObjectUrl = null;
   }
 
-  // 1. Cek apakah link YouTube
   const videoId = extractYouTubeId(url);
   if (videoId) {
     isExtracting.value = true;
@@ -161,7 +167,6 @@ const applyCustomUrl = async () => {
       await selectTrack('custom');
       customUrl.value = '';
     } catch {
-      // Tetap putar meski gagal ambil judul
       customTrack.value = { name: 'YouTube Audio', videoId, type: 'youtube' };
       await selectTrack('custom');
       customUrl.value = '';
@@ -171,7 +176,6 @@ const applyCustomUrl = async () => {
     return;
   }
 
-  // 2. Link direct audio / stream radio (.mp3, .aac, Icecast, dll)
   customTrack.value = {
     name: url.split('/').pop()?.split(/[?#]/)[0] || t('music.customTrack'),
     src: url,
@@ -181,7 +185,7 @@ const applyCustomUrl = async () => {
   customUrl.value = '';
 };
 
-// --- Interaksi Hover, Long Press, & Outside Click (tetap sama) ---
+// --- Interaksi Desktop (Hover) & Mobile (Long-Press 500ms + Tap Chevron) ---
 const openPicker = () => {
   isPickerOpen.value = true;
   isImportOpen.value = false;
@@ -201,7 +205,7 @@ const onPointerEnter = (e) => {
   if (e.pointerType === 'touch') return;
   clearTimeout(closeTimer);
   clearTimeout(hoverTimer);
-  hoverTimer = setTimeout(openPicker, 1200);
+  hoverTimer = setTimeout(openPicker, 900);
 };
 
 const onPointerLeave = (e) => {
@@ -213,15 +217,18 @@ const onPointerLeave = (e) => {
 const onPressStart = (e) => {
   if (e.pointerType !== 'touch') return;
   longPressTriggered.value = false;
+  isPressing.value = true;
   clearTimeout(pressTimer);
-  e.currentTarget.setPointerCapture?.(e.pointerId);
   pressTimer = setTimeout(() => {
     longPressTriggered.value = true;
+    isPressing.value = false;
+    navigator.vibrate?.(18); // Getaran halus di Android saat menu terbuka
     openPicker();
-  }, 2000);
+  }, 500);
 };
 
 const onPressEnd = (e) => {
+  isPressing.value = false;
   clearTimeout(pressTimer);
   if (e.type === 'pointercancel') longPressTriggered.value = false;
 };
@@ -258,7 +265,6 @@ onUnmounted(() => {
 
 <template>
   <div class="top-right-music" @pointerenter="onPointerEnter" @pointerleave="onPointerLeave">
-    <!-- Pemutar Audio Lokal / Direct URL -->
     <audio
       v-show="false"
       ref="audioRef"
@@ -271,7 +277,6 @@ onUnmounted(() => {
       @error="isPlaying = false"
     ></audio>
 
-    <!-- Pemutar YouTube Tersembunyi (100% Client-Side) -->
     <iframe
       v-if="isYouTubeTrack"
       ref="ytIframeRef"
@@ -283,28 +288,49 @@ onUnmounted(() => {
       @load="onYtIframeLoad"
     ></iframe>
 
-    <!-- Tombol & Picker tetap sama persis seperti punyamu -->
-    <button
-      type="button"
-      class="music-btn"
-      :class="{ 'is-playing': isPlaying, 'is-picker-open': isPickerOpen }"
-      :aria-label="isPlaying ? t('music.paused') : t('music.playing')"
-      :aria-expanded="isPickerOpen"
-      aria-haspopup="dialog"
-      @pointerdown="onPressStart"
-      @pointerup="onPressEnd"
-      @pointercancel="onPressEnd"
-      @click="togglePlay"
+    <!-- Split Pill: Kiri untuk Play/Pause, Kanan (▾) untuk buka daftar lagu -->
+    <div
+      class="music-pill-group"
+      :class="{
+        'is-playing': isPlaying,
+        'is-picker-open': isPickerOpen,
+        'is-pressing': isPressing,
+      }"
+      @contextmenu.prevent
     >
-      <span v-if="isPlaying" class="eq-bars" aria-hidden="true">
-        <span class="bar bar-1"></span><span class="bar bar-2"></span><span class="bar bar-3"></span>
-      </span>
-      <svg v-else class="music-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <polygon points="5 3 19 12 5 21 5 3" />
-      </svg>
-      <span class="music-label">{{ isPlaying ? t('music.playing') : t('music.button') }}</span>
-      <span class="music-selected-track">{{ selectedTrack.label }}</span>
-    </button>
+      <button
+        type="button"
+        class="music-btn music-main-trigger"
+        :aria-label="isPlaying ? t('music.paused') : t('music.playing')"
+        @pointerdown="onPressStart"
+        @pointerup="onPressEnd"
+        @pointercancel="onPressEnd"
+        @click="togglePlay"
+      >
+        <span v-if="isPlaying" class="eq-bars" aria-hidden="true">
+          <span class="bar bar-1"></span><span class="bar bar-2"></span><span class="bar bar-3"></span>
+        </span>
+        <svg v-else class="music-icon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <polygon points="5 3 19 12 5 21 5 3" />
+        </svg>
+        <span class="music-label">{{ isPlaying ? t('music.playing') : t('music.button') }}</span>
+        <span class="music-selected-track">{{ selectedTrack.label }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="music-picker-trigger"
+        :class="{ open: isPickerOpen }"
+        :aria-label="t('music.chooseTrack')"
+        :aria-expanded="isPickerOpen"
+        aria-haspopup="dialog"
+        @click.stop="togglePicker"
+      >
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+    </div>
 
     <Transition name="music-picker">
       <section v-if="isPickerOpen" class="music-picker" role="dialog" :aria-label="t('music.chooseTrack')">
@@ -319,52 +345,4 @@ onUnmounted(() => {
             type="button"
             class="music-track-option"
             :class="{ active: selectedTrackId === track.id }"
-            @click="selectTrack(track.id)"
-          >
-            <span class="track-option-icon" aria-hidden="true">{{ selectedTrackId === track.id && isPlaying ? '♫' : '♪' }}</span>
-            <span class="track-option-name">{{ track.label }}</span>
-            <span v-if="selectedTrackId === track.id" class="track-option-check" aria-hidden="true">✓</span>
-          </button>
-
-          <button
-            type="button"
-            class="music-track-option import-option"
-            :class="{ active: isImportOpen }"
-            @click="isImportOpen = !isImportOpen"
-          >
-            <span class="track-option-icon" aria-hidden="true">＋</span>
-            <span class="track-option-name">{{ t('music.importShort') }}</span>
-          </button>
-        </div>
-
-        <Transition name="music-import">
-          <div v-if="isImportOpen" class="music-import-panel">
-            <input
-              ref="fileInputRef"
-              class="music-file-input"
-              type="file"
-              accept="audio/*"
-              @change="onFileChange"
-            />
-            <button type="button" class="music-import-file" :disabled="isExtracting" @click="fileInputRef?.click()">
-              {{ t('music.chooseFile') }}
-            </button>
-            <form class="music-url-form" @submit.prevent="applyCustomUrl">
-              <input
-                v-model="customUrl"
-                type="url"
-                :disabled="isExtracting"
-                :placeholder="t('music.urlPlaceholder')"
-                :aria-label="t('music.urlPlaceholder')"
-              />
-              <button type="submit" :disabled="!customUrl.trim() || isExtracting">
-                {{ isExtracting ? '...' : t('music.addUrl') }}
-              </button>
-            </form>
-            <p v-if="importError" class="music-import-error">{{ importError }}</p>
-          </div>
-        </Transition>
-      </section>
-    </Transition>
-  </div>
-</template>
+            @click="selectTrack(track.
