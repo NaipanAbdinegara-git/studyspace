@@ -345,4 +345,52 @@ onUnmounted(() => {
             type="button"
             class="music-track-option"
             :class="{ active: selectedTrackId === track.id }"
-            @click="selectTrack(track.
+            @click="selectTrack(track.id)"
+          >
+            <span class="track-option-icon" aria-hidden="true">{{ selectedTrackId === track.id && isPlaying ? '♫' : '♪' }}</span>
+            <span class="track-option-name">{{ track.label }}</span>
+            <span v-if="selectedTrackId === track.id" class="track-option-check" aria-hidden="true">✓</span>
+          </button>
+
+          <button
+            type="button"
+            class="music-track-option import-option"
+            :class="{ active: isImportOpen }"
+            @click="isImportOpen = !isImportOpen"
+          >
+            <span class="track-option-icon" aria-hidden="true">＋</span>
+            <span class="track-option-name">{{ t('music.importShort') }}</span>
+          </button>
+        </div>
+
+        <Transition name="music-import">
+          <div v-if="isImportOpen" class="music-import-panel">
+            <input
+              ref="fileInputRef"
+              class="music-file-input"
+              type="file"
+              accept="audio/*"
+              @change="onFileChange"
+            />
+            <button type="button" class="music-import-file" :disabled="isExtracting" @click="fileInputRef?.click()">
+              {{ t('music.chooseFile') }}
+            </button>
+            <form class="music-url-form" @submit.prevent="applyCustomUrl">
+              <input
+                v-model="customUrl"
+                type="url"
+                :disabled="isExtracting"
+                :placeholder="t('music.urlPlaceholder')"
+                :aria-label="t('music.urlPlaceholder')"
+              />
+              <button type="submit" :disabled="!customUrl.trim() || isExtracting">
+                {{ isExtracting ? '...' : t('music.addUrl') }}
+              </button>
+            </form>
+            <p v-if="importError" class="music-import-error">{{ importError }}</p>
+          </div>
+        </Transition>
+      </section>
+    </Transition>
+  </div>
+</template>

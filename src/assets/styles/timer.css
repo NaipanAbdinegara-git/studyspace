@@ -819,65 +819,105 @@ body {
   z-index: 20;
 }
 
-.music-btn {
+.music-pill-group {
   position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 40px;
-  padding: 0.5rem 1rem;
   border-radius: 999px;
   background: rgba(20, 24, 30, 0.56);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid var(--glass-border);
-  color: rgba(245, 248, 250, 0.92);
-  font-size: 0.8rem;
-  font-weight: 500;
-  cursor: pointer;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
-  touch-action: manipulation;
   user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   transform: scale(1);
   transition:
     transform 0.38s var(--ease-spring),
     background-color 0.3s ease,
     border-color 0.3s ease,
-    box-shadow 0.35s ease,
-    padding 0.35s var(--ease-spring);
+    box-shadow 0.35s ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .music-btn:hover {
+  .music-pill-group:hover {
     background: rgba(28, 34, 42, 0.76);
     border-color: rgba(255, 255, 255, 0.34);
     transform: scale(1.03);
   }
 
-  .music-btn.is-playing:hover {
-    transform: scale(1.08);
+  .music-pill-group.is-playing:hover {
+    transform: scale(1.07);
   }
 }
 
-.music-btn:active {
-  transform: scale(0.92);
-  transition-duration: 0.1s;
+.music-pill-group.is-pressing {
+  transform: scale(0.93);
+  transition-duration: 0.15s;
 }
 
-.music-btn.is-playing {
-  padding: 0.52rem 1.12rem;
+.music-pill-group.is-playing {
   background: rgba(32, 42, 46, 0.76);
   border-color: rgba(183, 228, 199, 0.45);
-  color: #ffffff;
   transform: scale(1.05);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 18px rgba(116, 198, 157, 0.28);
 }
 
-.music-btn.is-picker-open {
+.music-pill-group.is-picker-open {
   border-color: rgba(183, 228, 199, 0.72);
   box-shadow: 0 0 0 3px rgba(116, 198, 157, 0.18), 0 10px 28px rgba(0, 0, 0, 0.38);
+}
+
+.music-main-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.5rem 0.65rem 0.5rem 1rem;
+  border: none;
+  border-radius: 999px 0 0 999px;
+  background: transparent;
+  color: rgba(245, 248, 250, 0.94);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease;
+}
+
+.music-main-trigger:active {
+  transform: scale(0.95);
+}
+
+.music-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 40px;
+  padding: 0 0.7rem 0 0.45rem;
+  border: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0 999px 999px 0;
+  background: transparent;
+  color: rgba(220, 232, 226, 0.78);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.music-picker-trigger:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.music-picker-trigger svg {
+  transition: transform 0.25s var(--ease-smooth);
+}
+
+.music-picker-trigger.open svg {
+  transform: rotate(180deg);
 }
 
 .music-icon {
@@ -1580,7 +1620,19 @@ body {
     gap: 0.4rem;
   }
 
-  .music-btn,
+  .music-main-trigger {
+    min-height: 36px;
+    padding: 0.4rem 0.5rem 0.4rem 0.8rem;
+    font-size: 0.78rem;
+    gap: 0.4rem;
+  }
+
+  .music-picker-trigger {
+    min-width: 32px;
+    min-height: 36px;
+    padding: 0 0.65rem 0 0.4rem;
+  }
+
   .top-right-controls .summary-fab {
     min-height: 36px;
     padding: 0.4rem 0.78rem;
@@ -1719,11 +1771,16 @@ body {
     right: max(0.5rem, var(--safe-right));
   }
 
-  .music-btn,
+  .music-main-trigger,
   .top-right-controls .summary-fab {
-    padding: 0.35rem 0.7rem;
+    padding: 0.35rem 0.65rem;
     min-height: 34px;
     font-size: 0.75rem;
+  }
+
+  .music-picker-trigger {
+    min-height: 34px;
+    padding: 0 0.55rem 0 0.35rem;
   }
 
   .glass-card {
@@ -1800,7 +1857,8 @@ body {
   .music-track-option,
   .music-import-file,
   .music-url-form button,
-  .music-btn {
+  .music-pill-group,
+  .music-main-trigger {
     transition-duration: 0.01ms !important;
   }
 }
