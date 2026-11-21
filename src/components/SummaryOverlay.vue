@@ -54,6 +54,8 @@ const storageReady = (async () => {
     }
 
     // Import the old server-side history once when this browser has no local copy yet.
+    const isLocalApp = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+    if (!isLocalApp) return;
     try {
       const response = await fetch('/api/summary/legacy');
       if (!response.ok) return;

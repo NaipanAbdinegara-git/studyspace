@@ -214,13 +214,17 @@ const onPressStart = (e) => {
   if (e.pointerType !== 'touch') return;
   longPressTriggered.value = false;
   clearTimeout(pressTimer);
+  e.currentTarget.setPointerCapture?.(e.pointerId);
   pressTimer = setTimeout(() => {
     longPressTriggered.value = true;
     openPicker();
   }, 2000);
 };
 
-const onPressEnd = () => clearTimeout(pressTimer);
+const onPressEnd = (e) => {
+  clearTimeout(pressTimer);
+  if (e.type === 'pointercancel') longPressTriggered.value = false;
+};
 
 const onDocumentPointerDown = (e) => {
   if (!e.target.closest('.top-right-music') && !isExtracting.value) {
@@ -290,7 +294,6 @@ onUnmounted(() => {
       @pointerdown="onPressStart"
       @pointerup="onPressEnd"
       @pointercancel="onPressEnd"
-      @pointerleave="onPressEnd"
       @click="togglePlay"
     >
       <span v-if="isPlaying" class="eq-bars" aria-hidden="true">
