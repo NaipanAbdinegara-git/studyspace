@@ -7,12 +7,24 @@ import { useRainCanvas } from './composables/useRainCanvas';
 import AtmosphereDock from './components/AtmosphereDock.vue';
 import MusicPlayer from './components/MusicPlayer.vue';
 import TimerCard from './components/TimerCard.vue';
+import SummaryOverlay from './components/SummaryOverlay.vue';
 
 const canvasRef = ref(null);
-
 const timer = useTimer(25);
+const completedSession = ref(null);
 const prefs = useThemePrefs();
 useRainCanvas(canvasRef, prefs.isRainEnabled, prefs.rainIntensity);
+
+let recordedFinish = false;
+watch(timer.isFinished, (finished) => {
+  if (!finished || recordedFinish) return;
+  recordedFinish = true;
+  completedSession.value = {
+    id: Date.now(),
+    durationMinutes: Math.max(1, Math.round(timer.inputMinutes.value)),
+  };
+});
+watch(timer.hasStarted, (started) => { if (!started) recordedFinish = false; });
 
 // Efek lighting transisi atmosferik saat ganti tema
 const isLighting = ref(false);
@@ -90,8 +102,11 @@ onUnmounted(() => {
       @apply-url="prefs.setCustomUrl"
     />
 
-    <!-- Pemutar Musik Pojok Kanan Atas -->
-    <MusicPlayer />
+    <!-- Kontrol pojok kanan atas -->
+    <div class="top-right-controls">
+      <SummaryOverlay :completed-session="completedSession" />
+      <MusicPlayer />
+    </div>
 
     <!-- Kartu Timer Utama -->
     <TimerCard
@@ -116,5 +131,6 @@ onUnmounted(() => {
       @pause="timer.pauseTimer"
       @reset="timer.resetTimer"
     />
+
   </div>
 </template>

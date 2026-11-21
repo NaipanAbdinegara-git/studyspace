@@ -142,6 +142,7 @@ export function useTimer(defaultMinutes = 25) {
     isRunning,
     hasStarted,
     isFilling,
+    isFinished,
     center,
     radius,
     circumference,
