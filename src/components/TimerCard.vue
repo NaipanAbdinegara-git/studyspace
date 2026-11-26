@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, toRef } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useCircularDial } from '../composables/useCircularDial';
 
@@ -20,6 +20,7 @@ const props = defineProps({
   isEnding: Boolean,
   statusKey: String,
   theme: Object,
+  isReadOnly: Boolean,
 });
 
 const emit = defineEmits([
@@ -35,7 +36,7 @@ const { t } = useI18n();
 const svgRef = ref(null);
 
 const { isDragging, isRewinding, isRewindGlow, dragProgress, startDragging } = useCircularDial(svgRef, {
-  isDisabled: toRef(props, 'isRunning'),
+  isDisabled: computed(() => props.isRunning || props.isReadOnly),
   getCurrentMinutes: () => Math.max(0, Math.round(props.timeLeft / 60)),
   onUpdateMinutes: (minutes) => emit('dial-minutes', minutes),
 });
@@ -76,7 +77,7 @@ const selectPreset = (minutes) => {
         <button
           type="button"
           class="stepper-btn"
-          :disabled="isRunning || modelValue <= 1"
+          :disabled="isRunning || isReadOnly || modelValue <= 1"
           aria-label="Kurangi 5 menit"
           @click="adjustMinutes(-5)"
         >
@@ -90,7 +91,7 @@ const selectPreset = (minutes) => {
             :value="modelValue"
             min="0"
             max="720"
-            :disabled="isRunning"
+            :disabled="isRunning || isReadOnly"
             inputmode="numeric"
             pattern="[0-9]*"
             class="duration-field"
@@ -103,7 +104,7 @@ const selectPreset = (minutes) => {
         <button
           type="button"
           class="stepper-btn"
-          :disabled="isRunning || modelValue >= 720"
+          :disabled="isRunning || isReadOnly || modelValue >= 720"
           aria-label="Tambah 5 menit"
           @click="adjustMinutes(5)"
         >
@@ -119,7 +120,7 @@ const selectPreset = (minutes) => {
           type="button"
           class="chip-btn"
           :class="{ active: modelValue === mins }"
-          :disabled="isRunning"
+          :disabled="isRunning || isReadOnly"
           :style="modelValue === mins ? { borderColor: theme.accentMid, color: '#ffffff', background: `${theme.accentMid}33` } : undefined"
           @click="selectPreset(mins)"
         >
@@ -133,7 +134,7 @@ const selectPreset = (minutes) => {
         ref="svgRef"
         class="progress-ring"
         :class="{
-          'is-interactive': !isRunning,
+          'is-interactive': !isRunning && !isReadOnly,
           'is-dragging': isDragging,
         }"
         width="248"
@@ -201,7 +202,10 @@ const selectPreset = (minutes) => {
       </div>
     </div>
 
-    <div class="actions">
+    <div v-if="isReadOnly" class="room-readonly-note">
+      {{ t('room.hostControlled') }}
+    </div>
+    <div v-else class="actions">
       <button
         class="btn-start"
         :style="{ background: `linear-gradient(135deg, ${theme.accentStart}, ${theme.accentMid})` }"

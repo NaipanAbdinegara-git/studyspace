@@ -131,6 +131,56 @@ export function useTimer(defaultMinutes = 25) {
     timeLeft.value = 0;
   };
 
+  /** Sync local timer state from a server snapshot without drifting. */
+  const syncFromServer = (state) => {
+    if (!state) return;
+    pauseTimer();
+    clearTimeout(fillTimeout);
+
+    const wasStarted = hasStarted.value;
+    inputMinutes.value = state.inputMinutes ?? 0;
+    totalSeconds.value = state.totalSeconds ?? 0;
+    hasStarted.value = Boolean(state.hasStarted);
+    isFinished.value = Boolean(state.isFinished);
+
+    const clockOffset = typeof state.serverTime === 'number' ? Date.now() - state.serverTime : 0;
+    const computeLeft = () => {
+      if (!state.isRunning || !state.endsAt) {
+        return Math.max(0, state.remainingSeconds ?? 0);
+      }
+      const adjustedNow = Date.now() - clockOffset;
+      return Math.max(0, Math.ceil((state.endsAt - adjustedNow) / 1000));
+    };
+
+    timeLeft.value = computeLeft();
+
+    if (state.isRunning && timeLeft.value > 0) {
+      if (!wasStarted) {
+        isFilling.value = true;
+        fillTimeout = setTimeout(() => {
+          isFilling.value = false;
+        }, 650);
+      } else {
+        isFilling.value = false;
+      }
+      isRunning.value = true;
+      timerInterval = setInterval(() => {
+        const left = computeLeft();
+        timeLeft.value = left;
+        if (left <= 0) {
+          pauseTimer();
+          isFinished.value = true;
+        }
+      }, 500);
+    } else {
+      isFilling.value = false;
+      isRunning.value = false;
+      if (state.hasStarted && timeLeft.value === 0) {
+        isFinished.value = true;
+      }
+    }
+  };
+
   onUnmounted(() => {
     clearInterval(timerInterval);
     clearTimeout(fillTimeout);
@@ -157,5 +207,6 @@ export function useTimer(defaultMinutes = 25) {
     startTimer,
     pauseTimer,
     resetTimer,
+    syncFromServer,
   };
 }

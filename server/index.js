@@ -3,6 +3,19 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
+import {
+  attachStream,
+  createRoom,
+  getRoomInfo,
+  handleChatMessage,
+  handleNotesAction,
+  handleTimerAction,
+  joinRoom,
+  kickMember,
+  leaveRoom,
+  refreshRoomCode,
+  toggleMuteMember,
+} from './rooms.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dataDir = join(root, 'data');
@@ -26,6 +39,37 @@ const json = (res, status, body) => {
 };
 const isLoopback = (address = '') => address === '::1' || address === '127.0.0.1' || address.startsWith('::ffff:127.');
 
+const MAX_BODY_BYTES = 16 * 1024;
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (chunks.length === 0) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function sendResult(res, result) {
+  if (result.error) return json(res, result.status, { error: result.error });
+  return json(res, result.status, result.data);
+}
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/summary/legacy' && req.method === 'GET') {
@@ -33,6 +77,48 @@ const server = createServer(async (req, res) => {
     if (!isLoopback(req.socket.remoteAddress)) return json(res, 403, { error: 'Not available remotely' });
     return json(res, 200, getLegacyDays.all());
   }
+
+  if (url.pathname === '/api/rooms' && req.method === 'POST') {
+    try {
+      const body = await readJsonBody(req);
+      return sendResult(res, createRoom(body));
+    } catch (err) {
+      return json(res, err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: err.message });
+    }
+  }
+
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9_-]+)(?:\/(join|events|timer|chat|leave|kick|mute|refresh-code|notes))?$/);
+  if (roomMatch) {
+    const [, roomId, action] = roomMatch;
+    if (!action && req.method === 'GET') {
+      const info = getRoomInfo(roomId);
+      if (!info) return json(res, 404, { error: 'room_not_found' });
+      return json(res, 200, info);
+    }
+    if (action === 'events' && req.method === 'GET') {
+      const memberId = url.searchParams.get('memberId') || '';
+      const token = url.searchParams.get('token') || '';
+      const streamRes = attachStream(roomId, memberId, token, req, res);
+      if (streamRes.error) return json(res, streamRes.status, { error: streamRes.error });
+      return;
+    }
+    if (req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        if (action === 'join') return sendResult(res, joinRoom(roomId, body));
+        if (action === 'timer') return sendResult(res, handleTimerAction(roomId, body));
+        if (action === 'chat') return sendResult(res, handleChatMessage(roomId, body));
+        if (action === 'leave') return sendResult(res, leaveRoom(roomId, body));
+        if (action === 'kick') return sendResult(res, kickMember(roomId, body));
+        if (action === 'mute') return sendResult(res, toggleMuteMember(roomId, body));
+        if (action === 'refresh-code') return sendResult(res, refreshRoomCode(roomId, body));
+        if (action === 'notes') return sendResult(res, handleNotesAction(roomId, body));
+      } catch (err) {
+        return json(res, err.message === 'PAYLOAD_TOO_LARGE' ? 413 : 400, { error: err.message });
+      }
+    }
+  }
+
   if (url.pathname.startsWith('/api/')) return json(res, 404, { error: 'Not found' });
 
   // Vite dev server is served on its own port; production serves the built SPA here.
