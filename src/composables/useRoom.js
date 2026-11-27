@@ -1,6 +1,14 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { createRoomRealtimeClient, isRoomRealtimeConfigured } from '../lib/roomRealtime';
 
 const SESSION_KEY = 'studyspace_room_session';
+const ROOM_ERROR_KEYS = new Set([
+  'invalid_username', 'username_taken', 'room_not_found', 'room_full', 'muted', 'server_busy', 'network', 'generic',
+]);
+
+function getRoomErrorKey(code) {
+  return `room.errors.${ROOM_ERROR_KEYS.has(code) ? code : 'generic'}`;
+}
 
 function readRoomFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -52,6 +60,10 @@ export function useRoom({ onTimerSync }) {
   const kickedNotice = ref(false);
 
   let eventSource = null;
+  let realtimeClient = null;
+  let realtimeChannel = null;
+  let connectionAttempt = 0;
+  let heartbeatTimer = null;
 
   const isInRoom = computed(() => Boolean(room.value && memberId.value));
   const isHost = computed(() => Boolean(room.value && room.value.hostId === memberId.value));
@@ -67,10 +79,18 @@ export function useRoom({ onTimerSync }) {
   });
 
   const closeStream = () => {
+    connectionAttempt += 1;
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
     if (eventSource) {
       eventSource.close();
       eventSource = null;
     }
+    if (realtimeClient && realtimeChannel) {
+      realtimeClient.removeChannel(realtimeChannel);
+    }
+    realtimeChannel = null;
+    realtimeClient = null;
   };
 
   const resetLocalRoom = () => {
@@ -85,7 +105,7 @@ export function useRoom({ onTimerSync }) {
     setRoomInUrl('');
   };
 
-  const connectStream = (roomId, id, authToken) => {
+  const connectEventSource = (roomId, id, authToken) => {
     closeStream();
     const qs = new URLSearchParams({ memberId: id, token: authToken });
     const es = new EventSource(`/api/rooms/${encodeURIComponent(roomId)}/events?${qs.toString()}`);
@@ -148,6 +168,125 @@ export function useRoom({ onTimerSync }) {
     };
   };
 
+  const connectRealtime = (roomId, id, authToken) => {
+    closeStream();
+    const attempt = connectionAttempt;
+    let accessToken = '';
+    let accessTokenExpiresAt = 0;
+    let tokenRequest = null;
+
+    const getRealtimeAccessToken = async () => {
+      if (accessToken && Date.now() < accessTokenExpiresAt - 5 * 60 * 1000) return accessToken;
+      if (tokenRequest) return tokenRequest;
+      tokenRequest = fetch(`/api/rooms/${encodeURIComponent(roomId)}/realtime-token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId: id, token: authToken }),
+      }).then(async (res) => {
+        const data = await res.json();
+        if (!res.ok || !data.accessToken) throw new Error(data.error || 'realtime_auth_failed');
+        accessToken = data.accessToken;
+        accessTokenExpiresAt = Date.now() + 55 * 60 * 1000;
+        return accessToken;
+      }).finally(() => {
+        tokenRequest = null;
+      });
+      return tokenRequest;
+    };
+
+    const client = createRoomRealtimeClient(getRealtimeAccessToken);
+    if (!client) return connectEventSource(roomId, id, authToken);
+    realtimeClient = client;
+
+    const updateConnectedMembers = () => {
+      if (attempt !== connectionAttempt || !room.value || !realtimeChannel) return;
+      const onlineIds = new Set(Object.keys(realtimeChannel.presenceState()));
+      room.value.members = room.value.members.map((member) => ({
+        ...member,
+        connected: onlineIds.has(member.id),
+      }));
+    };
+
+    const applyRoomState = (data) => {
+      if (attempt !== connectionAttempt || !data) return;
+      const codeChanged = room.value && data.id !== room.value.id;
+      room.value = data;
+      updateConnectedMembers();
+      onTimerSync?.(data.timer);
+      if (codeChanged) {
+        saveSession({ roomId: data.id, memberId: id, token: authToken });
+        setRoomInUrl(data.id);
+        connectRealtime(data.id, id, authToken);
+      }
+    };
+
+    const channel = client.channel(`room:${roomId}`, {
+      config: { private: true, presence: { key: id } },
+    });
+    realtimeChannel = channel;
+
+    channel
+      .on('broadcast', { event: 'room_state' }, ({ payload }) => applyRoomState(payload))
+      .on('broadcast', { event: 'notes_sync' }, ({ payload }) => {
+        if (attempt === connectionAttempt && room.value) room.value.notes = payload?.notes || [];
+      })
+      .on('broadcast', { event: 'timer_sync' }, ({ payload }) => {
+        if (attempt !== connectionAttempt) return;
+        if (room.value) room.value.timer = payload;
+        onTimerSync?.(payload);
+      })
+      .on('broadcast', { event: 'chat_message' }, ({ payload }) => {
+        if (attempt !== connectionAttempt || !room.value || !payload) return;
+        if (messages.value.some((message) => message.id === payload.id)) return;
+        messages.value.push(payload);
+        if (messages.value.length > 50) messages.value.shift();
+        if (!isPanelOpen.value && payload.memberId !== memberId.value) unreadCount.value += 1;
+      })
+      .on('broadcast', { event: 'kicked' }, ({ payload }) => {
+        if (attempt !== connectionAttempt) return;
+        if (payload?.targetId === id) {
+          resetLocalRoom();
+          kickedNotice.value = true;
+        }
+      })
+      .on('presence', { event: 'sync' }, updateConnectedMembers)
+      .on('presence', { event: 'join' }, updateConnectedMembers)
+      .on('presence', { event: 'leave' }, updateConnectedMembers)
+      .subscribe(async (status) => {
+        if (attempt !== connectionAttempt) return;
+        if (status === 'SUBSCRIBED') {
+          try {
+            await channel.track({ memberId: id });
+            updateConnectedMembers();
+            const sendHeartbeat = () => fetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ memberId: id, token: authToken }),
+            }).catch(() => {});
+            await sendHeartbeat();
+            if (!heartbeatTimer) heartbeatTimer = setInterval(sendHeartbeat, 4000);
+            const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/snapshot`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ memberId: id, token: authToken }),
+            });
+            if (res.ok && attempt === connectionAttempt) applyRoomState(await res.json());
+            else if (res.status === 401 && attempt === connectionAttempt) resetLocalRoom();
+          } catch {
+            // Realtime reconnects automatically; a fresh snapshot is loaded after it reconnects.
+          }
+        } else {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+      });
+  };
+
+  const connectStream = (roomId, id, authToken) => {
+    if (isRoomRealtimeConfigured) connectRealtime(roomId, id, authToken);
+    else connectEventSource(roomId, id, authToken);
+  };
+
   const createRoom = async (username, currentMinutes) => {
     errorKey.value = '';
     isBusy.value = true;
@@ -162,7 +301,7 @@ export function useRoom({ onTimerSync }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        errorKey.value = `room.errors.${data.error || 'generic'}`;
+        errorKey.value = getRoomErrorKey(data.error);
         return false;
       }
       room.value = data.room;
@@ -193,7 +332,7 @@ export function useRoom({ onTimerSync }) {
       });
       const data = await res.json();
       if (!res.ok) {
-        errorKey.value = `room.errors.${data.error || 'generic'}`;
+        errorKey.value = getRoomErrorKey(data.error);
         return false;
       }
       room.value = data.room;

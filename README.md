@@ -33,6 +33,19 @@ npm run format
 
 Note: `npm run lint` runs Oxlint and ESLint with the `--fix` flag, which may modify files directly. There is currently no test script configured in `package.json`.
 
+## Vercel and Supabase deployment
+
+The Vercel deployment serves the Vite build from `dist/` and exposes the `api/rooms` functions. Room data is stored in Supabase Postgres and room updates use private Supabase Realtime channels. The local development server continues to use the existing in-memory room API unless the browser is built with the Supabase client settings.
+
+Before deploying the room API:
+
+1. Apply the SQL migrations in `supabase/migrations/` to a Supabase project, in filename order.
+2. Add the variables from `.env.example` to the Vercel project. Keep `SUPABASE_SECRET_KEY` and `SUPABASE_JWT_SECRET` server-only; only the `VITE_` publishable settings are sent to the browser.
+3. Disable public Realtime channel access in Supabase so the room-scoped authorization policy is applied.
+4. Deploy the connected Git branch with `npm run build` and `dist` as the output directory.
+
+The existing room UI and controls keep their current API behavior. Realtime presence is used for the connected indicator; durable room state is read from Postgres after reconnecting.
+
 ## Key Project Structure
 
 - `src/App.vue`: connects the timer, theme preferences, rain effect, music player, and UI components.
