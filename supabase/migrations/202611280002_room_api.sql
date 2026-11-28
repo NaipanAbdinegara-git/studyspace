@@ -181,7 +181,7 @@ CREATE OR REPLACE FUNCTION public.room_command(
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public, pg_temp
+SET search_path = public, extensions, pg_temp
 AS $$
 DECLARE
   v_room public.rooms%ROWTYPE;
