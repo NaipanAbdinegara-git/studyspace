@@ -47,6 +47,10 @@ function saveSession(session) {
   }
 }
 
+function getMemberUsername(roomState, id) {
+  return roomState?.members?.find((member) => member.id === id)?.username || '';
+}
+
 export function useRoom({ onTimerSync }) {
   const room = ref(null);
   const messages = ref([]);
@@ -64,6 +68,7 @@ export function useRoom({ onTimerSync }) {
   let realtimeChannel = null;
   let connectionAttempt = 0;
   let heartbeatTimer = null;
+  let recoveryInProgress = false;
 
   const isInRoom = computed(() => Boolean(room.value && memberId.value));
   const isHost = computed(() => Boolean(room.value && room.value.hostId === memberId.value));
@@ -120,7 +125,12 @@ export function useRoom({ onTimerSync }) {
     es.addEventListener('room_state', (e) => {
       const data = JSON.parse(e.data);
       if (room.value && data.id !== room.value.id) {
-        saveSession({ roomId: data.id, memberId: memberId.value, token: token.value });
+        saveSession({
+          roomId: data.id,
+          memberId: memberId.value,
+          token: token.value,
+          username: getMemberUsername(data, memberId.value),
+        });
         setRoomInUrl(data.id);
       }
       room.value = data;
@@ -214,7 +224,12 @@ export function useRoom({ onTimerSync }) {
       updateConnectedMembers();
       onTimerSync?.(data.timer);
       if (codeChanged) {
-        saveSession({ roomId: data.id, memberId: id, token: authToken });
+        saveSession({
+          roomId: data.id,
+          memberId: id,
+          token: authToken,
+          username: getMemberUsername(data, id),
+        });
         setRoomInUrl(data.id);
         connectRealtime(data.id, id, authToken);
       }
@@ -258,11 +273,20 @@ export function useRoom({ onTimerSync }) {
           try {
             await channel.track({ memberId: id });
             updateConnectedMembers();
-            const sendHeartbeat = () => fetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ memberId: id, token: authToken }),
-            }).catch(() => {});
+            const sendHeartbeat = async () => {
+              try {
+                const heartbeatRes = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ memberId: id, token: authToken }),
+                });
+                if (heartbeatRes.status === 401 && attempt === connectionAttempt) {
+                  await recoverRoomMembership(roomId, id, authToken);
+                }
+              } catch {
+                // Keep the current session while the network is temporarily unavailable.
+              }
+            };
             await sendHeartbeat();
             if (!heartbeatTimer) heartbeatTimer = setInterval(sendHeartbeat, 4000);
             const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/snapshot`, {
@@ -271,13 +295,29 @@ export function useRoom({ onTimerSync }) {
               body: JSON.stringify({ memberId: id, token: authToken }),
             });
             if (res.ok && attempt === connectionAttempt) applyRoomState(await res.json());
-            else if (res.status === 401 && attempt === connectionAttempt) resetLocalRoom();
+            else if (res.status === 401 && attempt === connectionAttempt) {
+              await recoverRoomMembership(roomId, id, authToken);
+            }
           } catch {
             // Realtime reconnects automatically; a fresh snapshot is loaded after it reconnects.
           }
         } else {
           clearInterval(heartbeatTimer);
           heartbeatTimer = null;
+          if ((status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') && attempt === connectionAttempt) {
+            try {
+              const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/snapshot`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ memberId: id, token: authToken }),
+              });
+              if (res.status === 401 && attempt === connectionAttempt) {
+                await recoverRoomMembership(roomId, id, authToken);
+              }
+            } catch {
+              // Realtime reconnects automatically when the network returns.
+            }
+          }
         }
       });
   };
@@ -285,6 +325,77 @@ export function useRoom({ onTimerSync }) {
   const connectStream = (roomId, id, authToken) => {
     if (isRoomRealtimeConfigured) connectRealtime(roomId, id, authToken);
     else connectEventSource(roomId, id, authToken);
+  };
+
+  const activateRoomSession = ({ roomId, id, authToken, roomState, username }) => {
+    room.value = roomState;
+    memberId.value = id;
+    token.value = authToken;
+    pendingInvite.value = null;
+    saveSession({
+      roomId,
+      memberId: id,
+      token: authToken,
+      username: username || getMemberUsername(roomState, id),
+    });
+    setRoomInUrl(roomId);
+    connectStream(roomId, id, authToken);
+    onTimerSync?.(roomState.timer);
+    isPanelOpen.value = true;
+  };
+
+  const showRoomJoinPrompt = async (roomId) => {
+    closeStream();
+    room.value = null;
+    messages.value = [];
+    memberId.value = '';
+    token.value = '';
+    isPanelOpen.value = false;
+    saveSession(null);
+    setRoomInUrl(roomId);
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`);
+      pendingInvite.value = res.ok ? await res.json() : { id: roomId, notFound: true };
+    } catch {
+      pendingInvite.value = { id: roomId, notFound: true };
+    }
+  };
+
+  const recoverRoomMembership = async (roomId, oldMemberId, oldToken) => {
+    if (recoveryInProgress) return;
+    recoveryInProgress = true;
+    const username = getMemberUsername(room.value, oldMemberId) || loadSavedSession()?.username;
+
+    try {
+      if (username) {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          activateRoomSession({
+            roomId: data.roomId,
+            id: data.memberId,
+            authToken: data.token,
+            roomState: data.room,
+            username,
+          });
+          return;
+        }
+        const data = await res.json();
+        errorKey.value = getRoomErrorKey(data.error);
+      }
+    } catch {
+      errorKey.value = 'room.errors.network';
+    } finally {
+      recoveryInProgress = false;
+    }
+
+    if (memberId.value === oldMemberId && token.value === oldToken) {
+      await showRoomJoinPrompt(roomId);
+    }
   };
 
   const createRoom = async (username, currentMinutes) => {
@@ -308,7 +419,7 @@ export function useRoom({ onTimerSync }) {
       memberId.value = data.memberId;
       token.value = data.token;
       pendingInvite.value = null;
-      saveSession({ roomId: data.roomId, memberId: data.memberId, token: data.token });
+      saveSession({ roomId: data.roomId, memberId: data.memberId, token: data.token, username });
       setRoomInUrl(data.roomId);
       connectStream(data.roomId, data.memberId, data.token);
       isPanelOpen.value = true;
@@ -339,7 +450,7 @@ export function useRoom({ onTimerSync }) {
       memberId.value = data.memberId;
       token.value = data.token;
       pendingInvite.value = null;
-      saveSession({ roomId: data.roomId, memberId: data.memberId, token: data.token });
+      saveSession({ roomId: data.roomId, memberId: data.memberId, token: data.token, username });
       setRoomInUrl(data.roomId);
       connectStream(data.roomId, data.memberId, data.token);
       onTimerSync?.(data.room.timer);
@@ -466,14 +577,51 @@ export function useRoom({ onTimerSync }) {
 
     if (saved && (!urlRoomId || urlRoomId === saved.roomId)) {
       try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(saved.roomId)}`);
-        if (res.ok) {
-          memberId.value = saved.memberId;
-          token.value = saved.token;
-          room.value = { id: saved.roomId, hostId: '', maxMembers: 8, notesHostOnly: false, notes: [], members: [], timer: null };
-          setRoomInUrl(saved.roomId);
-          connectStream(saved.roomId, saved.memberId, saved.token);
-          return;
+        const infoRes = await fetch(`/api/rooms/${encodeURIComponent(saved.roomId)}`);
+        if (infoRes.ok) {
+          const roomInfo = await infoRes.json();
+          const snapshotRes = await fetch(`/api/rooms/${encodeURIComponent(saved.roomId)}/snapshot`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ memberId: saved.memberId, token: saved.token }),
+          });
+
+          if (snapshotRes.ok) {
+            activateRoomSession({
+              roomId: saved.roomId,
+              id: saved.memberId,
+              authToken: saved.token,
+              roomState: await snapshotRes.json(),
+              username: saved.username,
+            });
+            return;
+          }
+
+          if (snapshotRes.status === 401) {
+            const username = saved.username || getMemberUsername(roomInfo, saved.memberId);
+            if (username) {
+              const joinRes = await fetch(`/api/rooms/${encodeURIComponent(saved.roomId)}/join`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username }),
+              });
+              if (joinRes.ok) {
+                const data = await joinRes.json();
+                activateRoomSession({
+                  roomId: data.roomId,
+                  id: data.memberId,
+                  authToken: data.token,
+                  roomState: data.room,
+                  username,
+                });
+                return;
+              }
+            }
+
+            saveSession(null);
+            pendingInvite.value = roomInfo;
+            return;
+          }
         }
       } catch {
         // fallback to normal flow

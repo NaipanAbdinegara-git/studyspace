@@ -1,11 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Hls from 'hls.js';
 
 const { t } = useI18n();
 const audioRef = ref(null);
 const ytIframeRef = ref(null);
 const fileInputRef = ref(null);
+const hlsPlayer = ref(null);
 
 const isPlaying = ref(false);
 const isPickerOpen = ref(false);
@@ -14,7 +16,8 @@ const isExtracting = ref(false);
 const importError = ref('');
 const customUrl = ref('');
 const customTrack = ref(null);
-const selectedTrackId = ref('ambient-1');
+const selectedTrackId = ref('lofi-radio');
+const isRadioPlayPending = ref(false);
 const longPressTriggered = ref(false);
 const isPressing = ref(false);
 
@@ -23,11 +26,12 @@ let pressTimer = null;
 let closeTimer = null;
 let customObjectUrl = null;
 
+const LOFI_RADIO_URL = 'https://mugenradio.com/hls/live.m3u8';
+
 const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
 const tracks = computed(() => [
-  { id: 'ambient-1', label: t('music.trackOne'), src: '/music.mp3', type: 'audio' },
-  { id: 'ambient-2', label: t('music.trackTwo'), src: '/music.wav', type: 'audio' },
+  { id: 'lofi-radio', label: t('music.lofiRain'), src: LOFI_RADIO_URL, type: 'hls' },
   ...(customTrack.value
     ? [{ id: 'custom', label: customTrack.value.name, ...customTrack.value }]
     : []),
@@ -66,6 +70,86 @@ const sendYtCommand = (func, args = []) => {
     JSON.stringify({ event: 'command', func, args }),
     'https://www.youtube.com'
   );
+};
+
+const destroyHlsPlayer = () => {
+  if (!hlsPlayer.value) return;
+  hlsPlayer.value.destroy();
+  hlsPlayer.value = null;
+};
+
+const startHlsRadio = async () => {
+  const audio = audioRef.value;
+  const track = selectedTrack.value;
+  if (!audio || !track) return;
+
+  isRadioPlayPending.value = true;
+
+  if (Hls.isSupported()) {
+    if (!hlsPlayer.value) {
+      const player = new Hls();
+      hlsPlayer.value = player;
+      player.on(Hls.Events.MANIFEST_PARSED, () => {
+        if (isRadioPlayPending.value) {
+          audio.play().catch((err) => {
+            console.warn('Gagal memutar radio Lofi:', err);
+            isRadioPlayPending.value = false;
+            isPlaying.value = false;
+          });
+        }
+      });
+      player.on(Hls.Events.ERROR, (_event, data) => {
+        if (!data.fatal) return;
+        console.warn('Stream radio Lofi bermasalah:', data.type);
+        isRadioPlayPending.value = false;
+        isPlaying.value = false;
+        destroyHlsPlayer();
+      });
+      player.loadSource(track.src);
+      player.attachMedia(audio);
+    } else {
+      hlsPlayer.value.startLoad();
+    }
+
+    try {
+      await audio.play();
+    } catch {
+      // HLS.js will retry playback when its manifest and media source are ready.
+    }
+    return;
+  }
+
+  if (audio.canPlayType('application/vnd.apple.mpegurl')) {
+    audio.src = track.src;
+    audio.load();
+    try {
+      await audio.play();
+    } catch (err) {
+      console.warn('Gagal memutar radio Lofi:', err);
+      isRadioPlayPending.value = false;
+      isPlaying.value = false;
+    }
+    return;
+  }
+
+  isRadioPlayPending.value = false;
+  isPlaying.value = false;
+};
+
+const playSelectedAudio = async () => {
+  if (selectedTrack.value.type === 'hls') {
+    await startHlsRadio();
+    return;
+  }
+
+  const audio = audioRef.value;
+  if (!audio) return;
+  try {
+    await audio.play();
+  } catch (err) {
+    console.warn('Gagal memutar audio:', err);
+    isPlaying.value = false;
+  }
 };
 
 const onYtIframeLoad = () => {
@@ -121,16 +205,13 @@ const togglePlay = async () => {
   if (!audio) return;
 
   if (isPlaying.value) {
+    isRadioPlayPending.value = false;
     audio.pause();
+    if (selectedTrack.value.type === 'hls') hlsPlayer.value?.stopLoad();
     return;
   }
 
-  try {
-    await audio.play();
-  } catch (err) {
-    console.warn('Gagal memutar audio:', err);
-    isPlaying.value = false;
-  }
+  await playSelectedAudio();
 };
 
 const togglePicker = () => {
@@ -144,6 +225,8 @@ const togglePicker = () => {
 
 const selectTrack = async (trackId) => {
   audioRef.value?.pause();
+  isRadioPlayPending.value = false;
+  destroyHlsPlayer();
   sendYtCommand('pauseVideo');
 
   selectedTrackId.value = trackId;
@@ -158,13 +241,20 @@ const selectTrack = async (trackId) => {
     return;
   }
 
+  if (selectedTrack.value.type === 'hls') {
+    await startHlsRadio();
+    return;
+  }
+
   const audio = audioRef.value;
   if (!audio) return;
   audio.load();
   try {
     await audio.play();
+    isRadioPlayPending.value = false;
   } catch (err) {
     console.warn('Gagal memutar audio:', err);
+    isRadioPlayPending.value = false;
     isPlaying.value = false;
   }
 };
@@ -300,6 +390,7 @@ onUnmounted(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown);
   document.removeEventListener('keydown', onKeydown);
   if (customObjectUrl) URL.revokeObjectURL(customObjectUrl);
+  destroyHlsPlayer();
 });
 </script>
 
@@ -308,13 +399,13 @@ onUnmounted(() => {
     <audio
       v-show="false"
       ref="audioRef"
-      :src="!isYouTubeTrack ? selectedTrack.src : undefined"
+      :src="selectedTrack.type === 'audio' ? selectedTrack.src : undefined"
       loop
       preload="none"
-      @play="isPlaying = true"
+      @play="isPlaying = true; isRadioPlayPending = false"
       @pause="isPlaying = false"
       @ended="isPlaying = false"
-      @error="isPlaying = false"
+      @error="isPlaying = false; isRadioPlayPending = false"
     ></audio>
 
     <iframe
@@ -403,6 +494,16 @@ onUnmounted(() => {
             <span class="track-option-name">{{ t('music.importShort') }}</span>
           </button>
         </div>
+
+        <a
+          v-if="selectedTrackId === 'lofi-radio'"
+          class="music-radio-credit"
+          href="https://mugenradio.com/stream-safe.html"
+          target="_blank"
+          rel="noreferrer"
+        >
+          MUGEN Radio · CC BY-NC 4.0
+        </a>
 
         <Transition name="music-import">
           <div v-if="isImportOpen" class="music-import-panel">

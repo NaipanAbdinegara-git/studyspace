@@ -50,6 +50,29 @@ const liveKnobPosition = computed(() => {
   };
 });
 
+const previewMinutes = computed(() => dragProgress.value === null
+  ? null
+  : Math.max(1, Math.min(720, Math.round(dragProgress.value * 60))));
+
+const displayTime = computed(() => {
+  if (previewMinutes.value === null) return props.formattedTime;
+  const totalSeconds = previewMinutes.value * 60;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const mm = String(minutes).padStart(2, '0');
+  return hours > 0 ? `${String(hours).padStart(2, '0')}:${mm}:00` : `${mm}:00`;
+});
+
+const displayExtraHoursCount = computed(() => previewMinutes.value === null
+  ? props.extraHoursCount
+  : Math.floor((previewMinutes.value - 1) / 60));
+
+const displayStrokeDashoffset = computed(() => {
+  if (previewMinutes.value === null) return props.strokeDashoffset;
+  const minuteInCycle = previewMinutes.value % 60 || 60;
+  return props.circumference * (1 - minuteInCycle / 60);
+});
+
 const onInput = (event) => {
   emit('update:modelValue', Number(event.target.value));
 };
@@ -177,7 +200,7 @@ const selectPreset = (minutes) => {
           stroke-width="9"
           stroke="url(#themeGlow)"
           :stroke-dasharray="circumference"
-          :stroke-dashoffset="strokeDashoffset"
+          :stroke-dashoffset="displayStrokeDashoffset"
         />
 
         <!-- Knob Geser (hilang saat timer aktif berjalan) -->
@@ -192,11 +215,11 @@ const selectPreset = (minutes) => {
       </svg>
 
       <div class="time-center">
-        <span v-if="extraHoursCount > 0" class="extra-hours-badge">
-          {{ t('timer.extraHours', { hours: extraHoursCount }) }}
+        <span v-if="displayExtraHoursCount > 0" class="extra-hours-badge">
+          {{ t('timer.extraHours', { hours: displayExtraHoursCount }) }}
         </span>
         <span class="time-text" :class="{ 'text-ending': isEnding }">
-          {{ formattedTime }}
+          {{ displayTime }}
         </span>
         <span class="status-text">{{ t(statusKey) }}</span>
       </div>
