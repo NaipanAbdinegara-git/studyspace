@@ -211,6 +211,7 @@ export function useRoom({ onTimerSync }) {
     const updateConnectedMembers = () => {
       if (attempt !== connectionAttempt || !room.value || !realtimeChannel) return;
       const onlineIds = new Set(Object.keys(realtimeChannel.presenceState()));
+      if (onlineIds.size === 0) return;
       room.value.members = room.value.members.map((member) => ({
         ...member,
         connected: onlineIds.has(member.id),
