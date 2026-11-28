@@ -36,7 +36,10 @@ const handleSetTime = () => {
 
 const handleDialMinutes = (minutes) => {
   if (room.isInRoom.value) {
-    if (room.isHost.value) room.sendTimerAction('set', minutes);
+    if (room.isHost.value) {
+      timer.applyMinutes(minutes);
+      room.sendTimerAction('set', minutes);
+    }
     return;
   }
   timer.applyMinutes(minutes);

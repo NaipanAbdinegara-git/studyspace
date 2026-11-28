@@ -9,6 +9,7 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
   let rewindGlowTimeout = null;
   let lastAngle = 0;
   let accumulatedRadians = 0;
+  let startingMinutes = 0;
 
   // Hitung sudut dari titik tengah lingkaran (0 rad = arah jam 12, searah jarum jam 0..2π)
   const getPointerAngle = (clientX, clientY) => {
@@ -56,13 +57,11 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
         isRewindGlow.value = false;
       }, 700);
     }
-
-    const newMinutes = Math.max(1, Math.round((accumulatedRadians / (2 * Math.PI)) * 60));
-    onUpdateMinutes(newMinutes);
   };
 
   const stopDragging = (event) => {
     if (!isDragging.value) return;
+    const finalMinutes = Math.max(1, Math.round((accumulatedRadians / (2 * Math.PI)) * 60));
     isDragging.value = false;
     dragProgress.value = null;
     if (event?.target?.releasePointerCapture && event.pointerId !== undefined) {
@@ -73,6 +72,7 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', stopDragging);
     window.removeEventListener('pointercancel', stopDragging);
+    if (finalMinutes !== startingMinutes) onUpdateMinutes(finalMinutes);
   };
 
   const startDragging = (event) => {
@@ -87,7 +87,8 @@ export function useCircularDial(svgRef, { isDisabled, getCurrentMinutes, onUpdat
 
     isDragging.value = true;
     // Sinkronkan total sudut awal berdasarkan menit saat ini
-    accumulatedRadians = (getCurrentMinutes() / 60) * 2 * Math.PI;
+    startingMinutes = Math.max(1, Math.min(720, Math.round(getCurrentMinutes())));
+    accumulatedRadians = (startingMinutes / 60) * 2 * Math.PI;
     dragProgress.value = accumulatedRadians / (2 * Math.PI);
     lastAngle = getPointerAngle(event.clientX, event.clientY);
 
