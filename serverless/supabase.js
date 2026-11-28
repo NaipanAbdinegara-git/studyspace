@@ -10,6 +10,17 @@ export function getSupabaseAdmin() {
   if (!url || !key) return null;
 
   adminClient = createClient(url, key, {
+    global: {
+      // New sb_secret_* keys belong in `apikey`; they are not JWTs and must
+      // not be sent as `Authorization: Bearer ...`.
+      fetch: (input, init = {}) => {
+        const headers = new Headers(init.headers);
+        if (key.startsWith('sb_secret_') && headers.get('Authorization') === `Bearer ${key}`) {
+          headers.delete('Authorization');
+        }
+        return fetch(input, { ...init, headers });
+      },
+    },
     auth: {
       autoRefreshToken: false,
       detectSessionInUrl: false,
@@ -56,10 +67,19 @@ export async function roomCommand(res, params) {
     });
     data = result.data;
     if (result.error) {
+      console.error('Supabase room RPC failed', {
+        code: result.error.code,
+        status: result.error.status,
+        message: result.error.message,
+      });
       sendJson(res, 500, { error: 'room_service_unavailable' });
       return;
     }
-  } catch {
+  } catch (error) {
+    console.error('Supabase room RPC request failed', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      message: error instanceof Error ? error.message : String(error),
+    });
     sendJson(res, 503, { error: 'room_service_unavailable' });
     return;
   }
