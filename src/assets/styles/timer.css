@@ -1072,19 +1072,6 @@ body {
   white-space: nowrap;
 }
 
-.music-radio-credit {
-  display: inline-block;
-  margin-top: 0.45rem;
-  color: rgba(222, 232, 227, 0.55);
-  font-size: 0.62rem;
-  text-decoration: none;
-}
-
-.music-radio-credit:hover {
-  color: rgba(240, 246, 242, 0.9);
-  text-decoration: underline;
-}
-
 .track-option-check {
   flex: 0 0 auto;
   color: var(--accent-mint-light);
